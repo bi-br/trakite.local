@@ -1,0 +1,21 @@
+# trakite.local
+trakite.net local play
+
+A rebuild of trakite.net, a Bulgarian browser strategy game set in ancient Thrace that was online from about 2006 to 2011. It uses the game's original logo, frames and textures. The game is in Bulgarian.
+
+**Play: https://bi-br.github.io/trakite.local/**
+
+- Everyone plays their own game against 28 computer rulers. There is no server.
+- Accounts and progress stay in the browser you play in. **Настройки > Свали копие** saves a backup file, and the same page loads it on another device.
+- The button **Влез с тестовия акаунт** opens a ready-made test town.
+- To play offline, choose **Code > Download ZIP**, unpack it and open `index.html`.
+
+| File | What it is |
+| --- | --- |
+| `index.html`, `style.css` | Page and styling |
+| `ui.js` | Screens, drawings, accounts and saving |
+| `game.js` | Game rules; comments mark each value as original or a guess |
+| `images/` | Original graphics from 2010, exactly as saved by the Internet Archive |
+| `original/` | Older 2006 graphics and icon, and the original style sheets; kept for preservation, the game does not load them |
+
+The original town, map and building pictures were not saved in the archive, except as three small screenshots, so those are new drawings in `ui.js`. The in-game page **Оригинал и догадки** lists what is original and what was filled in.
