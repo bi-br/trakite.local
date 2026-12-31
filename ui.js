@@ -247,6 +247,7 @@ P.help = () => panel('Как се играе', `
    on top, with the next version number: [version, date in Bulgaria, one short sentence in Bulgarian for the players].
    The first line is also the version at the bottom of every page. After 0.9 comes 0.10; 1.0 waits until the owner says the game is finished. */
 const CHANGES = [
+  ['0.10', '31.12.2026', 'Меню „Тест“ в „Помощ“, което добавя ресурси до пълен склад.'],
   ['0.9', '31.12.2026', 'Номер на версията в списъка с промени и най-долу на всяка страница.'],
   ['0.8', '31.12.2026', 'Списък с промените на тази страница.'],
   ['0.7', '31.12.2026', 'Нови икони за злато, желязо, дърва и храна.'],
@@ -267,13 +268,28 @@ P.src = () => {
 };
 P.set = () => panel('Настройки', `<form class="row" data-form="speed"><label for="sp">Скорост на играта:</label><select id="sp" name="n">${[[1, 'като оригинала (1×)'], [10, '10×'], [60, '60×: 1 минута е 1 час'], [300, '300×'], [1000, '1000×: за тестове']].map(o => `<option value="${o[0]}"${o[0] === S.speed ? ' selected' : ''}>${o[1]}</option>`).join('')}</select><button class="b">Запази</button></form><p style="margin-top:8px">Докато играта е затворена, градът се развива със скорост 1×.</p><p><label><input type="checkbox" data-act="raids"${S.raids ? ' checked' : ''}> Компютърните владетели могат да ме нападат</label></p><h4>Запис</h4><p>Акаунтите се пазят в този браузър. Свали копие, ако ще сменяш браузър или компютър.</p><p class="row">${btn('Свали копие', 'export')}<label>Качи копие: <input type="file" accept=".json,application/json" data-act="import"></label></p><h4>Нова игра</h4><p>${btn(arg === 'reset' ? 'Сигурен ли си? Натисни пак' : 'Започни града отначало', 'reset')}</p>`, 'Настройки', 1);
 
+/* ---- test menu under "Помощ": adds resources, up to the storage limit. On for everyone for now; set TEST_MENU to false to switch it off. ---- */
+const TEST_MENU = true;
+let testOpen = false, testN = '1000';
+const testMenu = () => !TEST_MENU || !S ? '' : `<button class="link" data-act="test" aria-expanded="${testOpen}">Тест ${testOpen ? '▴' : '▾'}</button>` + (testOpen ? `<div class="test"><label for="tn">Количество:</label><input type="number" id="tn" min="1" step="1" value="${esc(testN)}">${T.RES.map((r, i) => btn('+ ' + G.res(i, 18) + r, 'testadd', i)).join('')}${btn('+ Всички', 'testadd', 'all')}${btn('Напълни складовете', 'testadd', 'fill')}</div>` : '');
+function testAdd(v) {
+  const n = v === 'fill' ? Infinity : Math.floor(Number(testN)); if (!(n > 0)) return toast('Въведи количество');
+  const ids = v === 'all' || v === 'fill' ? [0, 1, 2, 3] : [+v], got = ids.map(i => T.testAdd(S, i, n)), one = ids.length === 1;
+  const short = n !== Infinity && got.some(g => g < n), sum = ids.map((i, k) => got[k] ? T.RES[i] + ' +' + fmt(got[k]) : '').filter(Boolean).join(', ');
+  if (!got.some(g => g > 0)) toast(one ? T.RES[v] + ': складът е пълен' : 'Складовете са пълни');
+  else toast(sum + (v === 'fill' ? '. Складовете са пълни.' : short ? '. Повече не се събира в склада.' : ''), true);
+  done(''); const b = $(`#menu [data-act=testadd][data-v="${v}"]`); if (b) b.focus({preventScroll: true});   // the menu was redrawn: keep the pressed button selected
+}
+
 /* ---- frame ---- */
 function menu() {
   const un = S ? S.msgs.filter(m => !m.read).length : 0;
   const it = (l, p) => `<button class="link" data-go="${p}" data-a=""${p === page ? ' aria-current="page"' : ''}>${l}</button>`;
   const A = S ? [['Градът', 'city'], ['Цивилни сгради', 'civ'], ['Военни сгради', 'mil'], ['Селяни и работници', 'people'], ['Обучение', 'train'], ['Научни открития', 'sci'], ['Пазар', 'market'], ['Армия', 'army'], ['Карта', 'map'], ['Съюзи', 'ally'], ['Класация', 'rank'], ['Съобщения' + (un ? ' (' + un + ')' : ''), 'msgs'], ['Настройки', 'set']] : [['Начало', 'home'], ['Вход', 'login'], ['Регистрация', 'register']];
   const B = [['Как се играе?', 'help'], ['Оригинал и догадки', 'src']];
-  $('#menu').innerHTML = panel('Меню', A.map(a => it(...a)).join('') + (S ? '<button class="link" data-act="logout">Изход</button>' : '')) + panel('Помощ', B.map(a => it(...a)).join('') + (S ? '<button class="link" data-act="export" title="Записва града във файл. Качи го от началната страница на друг браузър или компютър.">Свали града</button>' : '') + '<button class="link" data-act="fresh" title="Зарежда най-новата версия, като Ctrl+F5. Записите остават.">Обнови играта</button><button class="link" data-act="wipe" title="Изтрива всички градове в този браузър">Изтрий записите</button>');
+  const main = panel('Меню', A.map(a => it(...a)).join('') + (S ? '<button class="link" data-act="logout">Изход</button>' : ''));
+  if (S && $('#tn') && document.activeElement === $('#tn')) { $('#menu .panel').outerHTML = main; return; }   // someone types an amount: leave that box alone
+  $('#menu').innerHTML = main + panel('Помощ', B.map(a => it(...a)).join('') + (S ? '<button class="link" data-act="export" title="Записва града във файл. Качи го от началната страница на друг браузър или компютър.">Свали града</button>' : '') + '<button class="link" data-act="fresh" title="Зарежда най-новата версия, като Ctrl+F5. Записите остават.">Обнови играта</button><button class="link" data-act="wipe" title="Изтрива всички градове в този браузър">Изтрий записите</button>' + testMenu());
 }
 function belt() { if (!S) { $('#belt').innerHTML = ''; return; } const c = T.cap(S); $('#belt').innerHTML = S.res.map((v, i) => `<span class="lab ${v >= c[i] ? 'full' : ''}" title="${T.RES[i]}: ${fmt(v)} от ${fmt(c[i])}">${ri(i)}<b data-res="${i}">${fmt(v)}</b></span>`).join('') + `<span class="lab">Слава: ${fmt(S.fame)}</span><span class="lab" data-clock>${when(S.t)}</span>`; }
 let sig = '';
@@ -317,6 +333,8 @@ document.addEventListener('click', e => {
     case 'clear': S.msgs = []; return done('');
     case 'reset': if (arg !== 'reset') { arg = 'reset'; return render(); } { const sp = S.speed; S = T.create(S.user, S.city); S.speed = sp; store(); toast('Новата игра започна', true); return go('city'); }
     case 'export': return download();
+    case 'test': { testOpen = !testOpen; menu(); const t = $('#menu [data-act=test]'); return t.focus({preventScroll: true}); }
+    case 'testadd': return testAdd(v);
     case 'move': return move(v); case 'home': return look(S.x, S.y);
   }
 });
@@ -325,7 +343,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.ma
   const d = {ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right'}[e.key];
   if (d && S && page === 'map' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) { e.preventDefault(); if (!e.repeat) move(d); }   // one block per press
 });
-document.addEventListener('input', e => { if (e.target.dataset.att) power(); });
+document.addEventListener('input', e => { if (e.target.id === 'tn') testN = e.target.value; if (e.target.dataset.att) power(); });
 document.addEventListener('toggle', e => { const id = e.target.dataset && e.target.dataset.msg; if (id && e.target.open && S) { const m = S.msgs.find(x => x.id === +id); if (m && !m.read) { m.read = true; e.target.querySelector('summary').className = ''; menu(); store(); } } }, true);
 document.addEventListener('change', e => {
   if (e.target.dataset.act === 'raids') { S.raids = e.target.checked; if (!S.raids) S.raid = null; store(); }

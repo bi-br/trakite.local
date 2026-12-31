@@ -398,7 +398,12 @@ function allyMove(S, dir, i, n) {
   else { if (!S.ally.mine) return 'Само основателят раздава от касата'; if (S.ally.box[i] < n) return 'Няма толкова в касата'; if (S.res[i] + n > cap(S)[i]) return 'Няма място в склада'; S.ally.box[i] -= n; S.res[i] += n; }
   return '';
 }
+/* The test menu: adds up to n of a resource, never above the storage. Returns how much the shown number grew. */
+function testAdd(S, i, n) {
+  const was = Math.floor(S.res[i]); S.res[i] += Math.min(n, Math.max(0, cap(S)[i] - S.res[i]));
+  return Math.floor(S.res[i]) - was;
+}
 root.T = {MIN, HOUR, RES, B, U, SCI, WORKERS, ALLIES, SIZE, VIEW, OFF, HOME, OLD_TOWNS: NAMES.length, grow, FORT_FAME, CIV_PRICE, FORT_DEF, PER_MINE, ALLY_CAP, ALLY_GIFT, setRandom, fmt, create, river, cap, troops, away, civilians, housing, eaters, rates, level,
   armyPower, cityDef, npcFort, npcDef, inRange, buildCost, buildTime, buildBlock, build, sciBlock, research, hire, trainWorker, dismiss, unitBlock, unitTime, trainUnit, trade, attack, advance, HIDE,
-  allyJoin, allyFound, allyInvite, allyKick, allyLeave, allyMove, list};
+  allyJoin, allyFound, allyInvite, allyKick, allyLeave, allyMove, testAdd, list};
 })(typeof window !== 'undefined' ? window : globalThis);
