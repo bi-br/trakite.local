@@ -30,6 +30,55 @@ function enter(user) {
   else T.advance(S, off * S.speed);
   try { sessionStorage.setItem(SES, user); } catch (e) {} store(); go('city');
 }
+/* ---- a town as a file ---- */
+function download() {
+  store(); const a = document.createElement('a'), name = 'trakite-' + (S.city.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '').trim() || 'grad') + '.json';
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], {type: 'application/json'})); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  toast('Градът се сваля: ' + name, true);
+}
+/* A file can come from anyone, so the town is rebuilt from checked values only. Throws when it is not a saved town. */
+function readTown(text) {
+  const f = JSON.parse(text), need = ok => { if (!ok) throw new Error('not a town'); }, has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  const num = v => { need(typeof v === 'number' && Number.isFinite(v)); return v; }, pos = v => { need(num(v) >= 0); return v; };
+  const str = (v, n) => String(v == null ? '' : v).slice(0, n), arr = (v, n) => { need(Array.isArray(v) && (n == null || v.length === n)); return v; }, or = (v, d) => v == null ? d : v;
+  const id = (o, v) => { need(typeof v === 'string' && has(o, v)); return v; }, idx = (v, n) => { need(Number.isInteger(v) && v >= 0 && v < n); return v; };
+  const units = o => Object.fromEntries(Object.entries(or(o, {})).map(([k, v]) => [id(T.U, k), pos(v)]));
+  need(f && f.v === 1); const base = T.create(str(f.user, 20).trim(), str(f.city, 24).trim() || 'Град'), t = pos(f.t), N = base.npcs.length, Q = or(f.q, {});
+  const job = (o, j) => j ? {id: id(o, j.id), start: pos(j.start), end: pos(j.end)} : null;
+  const line = (k, one) => arr(or(Q[k], [])).map(q => ({id: one(q.id), left: pos(q.left), each: Math.max(1, pos(q.each)), next: q.next ? Math.max(t, pos(q.next)) : 0}));
+  const npcs = arr(f.npcs, N).map((n, i) => ({...base.npcs[i], fame: pos(n.fame), loot: pos(or(n.loot, 1)), ally: str(n.ally, 24)}));   // rulers keep their built-in names
+  const at = f.npcs.map(n => n.x + ',' + n.y), free = n => Number.isInteger(n.x) && Number.isInteger(n.y) && n.x >= 0 && n.y >= 0 && n.x < T.SIZE && n.y < T.SIZE && !T.river(n.x, n.y) && !(n.x === 5 && n.y === 5);
+  if (new Set(at).size === N && f.npcs.every(free)) npcs.forEach((n, i) => { n.x = f.npcs[i].x; n.y = f.npcs[i].y; });                  // and their places on the map
+  const msgs = arr(or(f.msgs, [])).slice(0, 100).map(m => ({id: pos(m.id), t: pos(m.t), s: str(m.s, 200), x: str(m.x, 4000), kind: str(m.kind, 10), read: !!m.read, ...(m.n == null ? {} : {n: pos(m.n)})}));
+  const next = pos(or(f.nextHour, 0));
+  return {...base, t, speed: [1, 10, 60, 300, 1000].includes(f.speed) ? f.speed : 60, raids: f.raids !== false,
+    res: arr(f.res, 4).map(pos), vill: pos(or(f.vill, 0)), work: arr(or(f.work, base.work), 4).map(pos), units: units(f.units),
+    b: Object.fromEntries(Object.keys(base.b).map(k => [k, pos((f.b || {})[k])])), sci: Object.fromEntries(Object.keys(or(f.sci, {})).filter(k => f.sci[k]).map(k => [id(T.SCI, k), 1])),
+    q: {build: job(T.B, Q.build), sci: job(T.SCI, Q.sci), civ: line('civ', v => idx(v, 4)), ...Object.fromEntries(['barr', 'range', 'stab', 'work'].map(k => [k, line(k, v => id(T.U, v))]))},
+    fame: pos(f.fame), exp: pos(or(f.exp, 0)), wins: pos(or(f.wins, 0)), losses: pos(or(f.losses, 0)),
+    march: arr(or(f.march, [])).map(m => ({to: idx(m.to, N), units: units(m.units), start: pos(m.start), end: pos(m.end), back: !!m.back, loot: arr(m.loot, 4).map(pos),
+      rep: m.back ? {win: !!m.rep.win, lost: units(m.rep.lost), fame: num(m.rep.fame), exp: num(m.rep.exp), enemy: num(m.rep.enemy), name: npcs[m.to].n, city: npcs[m.to].c} : null})),
+    raid: f.raid ? {from: idx(f.raid.from, N), end: pos(f.raid.end)} : null, nextRaid: pos(or(f.nextRaid, t + 48 * T.HOUR)), nextHour: next > t && next <= t + T.HOUR ? next : t + T.HOUR,
+    msgs, msgId: Math.max(0, pos(or(f.msgId, 0)), ...msgs.map(m => m.id)), npcs,
+    ally: f.ally ? {n: str(f.ally.n, 24), mine: !!f.ally.mine, box: arr(f.ally.box, 4).map(pos), info: str(f.ally.info, 160), members: arr(f.ally.members).map(i => idx(i, N))} : null};
+}
+const about = s => `„${s.city}“ (${when(s.t)}, слава ${fmt(s.fame)})`;
+/* Logged in: replaces the open town. On the front page: opens as its own town under the ruler's name from the file. */
+function importTown(text, pass) {
+  let x; try { x = readTown(text); } catch (e) { return toast('Файлът не е запис от играта'); }
+  if (S) {
+    if (!confirm(`Да заменя ли града ${about(S)} с ${about(x)} от файла?\n\nСегашният град ще се загуби. За да отвориш файла като отделен град, натисни Изход и го качи от началната страница.`)) return toast('Нищо не е променено');
+    x.user = S.user; S = x; last = Date.now(); store(); toast('Копието е заредено', true); return go('city');
+  }
+  if (!memOnly) load(); const bad = badName(x.user); if (bad) return toast('Файлът не е запис от играта');
+  const k = find(x.user), old = k && db[k];
+  if (old) {
+    if (old.pass && old.pass !== hash(pass)) return toast(pass ? 'Грешна парола' : k + ' вече има град с парола. Въведи я горе и избери файла пак.');
+    if (!confirm(`${k} вече има град в този браузър: ${about(old.save)}.\n\nДа го заменя ли с ${about(x)} от файла? Старият град ще се загуби.`)) return toast('Нищо не е променено');
+    x.user = k;
+  }
+  put(x.user, {pass: old ? old.pass : '', save: x, seen: Date.now()}); toast('Градът е зареден', true); enter(x.user);
+}
 function toast(t, good) { const e = $('#toast'); e.textContent = t; e.className = 'on' + (good ? ' good' : ''); clearTimeout(toast.t); toast.t = setTimeout(() => { e.className = ''; }, 3500); }
 
 /* ---- small helpers ---- */
@@ -119,7 +168,7 @@ function map() {
 /* ---- pages ---- */
 const P = {};
 const shots = () => `<div class="shots"><figure><img src="images/tn_grad.jpg" alt="Град в оригиналната игра" width="150" height="99"><figcaption>Градът</figcaption></figure><figure><img src="images/tn_resursi.png" alt="Страница с ресурси в оригиналната игра" width="150" height="72"><figcaption>Ресурсите</figcaption></figure><figure><img src="images/tn_karta.png" alt="Карта в оригиналната игра" width="150" height="96"><figcaption>Картата</figcaption></figure></div>`;
-const loginForm = `<form data-form="login"><div class="form"><label class="cap" for="lu">Владетел:</label><input id="lu" name="user" autocomplete="off" required minlength="3" maxlength="20"><label class="minus" for="lp">Парола:</label><input id="lp" name="pass" type="password" autocomplete="off" maxlength="40" placeholder="по избор"></div><p class="center" style="margin-top:10px"><button class="b">Играй</button></p></form><p class="center">Стига само име. Ако е ново, веднага получаваш свой град.</p><p class="center">${link('Регистрация с име на града и парола', 'register')}</p>`;
+const loginForm = `<form data-form="login"><div class="form"><label class="cap" for="lu">Владетел:</label><input id="lu" name="user" autocomplete="off" required minlength="3" maxlength="20"><label class="minus" for="lp">Парола:</label><input id="lp" name="pass" type="password" autocomplete="off" maxlength="40" placeholder="по избор"></div><p class="center" style="margin-top:10px"><button class="b">Играй</button></p></form><p class="center">Стига само име. Ако е ново, веднага получаваш свой град.</p><p class="center">${link('Регистрация с име на града и парола', 'register')}</p><h4 class="center">Имаш свален град?</h4><p class="center"><label>Качи град от файл: <input type="file" accept=".json,application/json" data-act="import"></label></p>`;
 P.home = () => panel('Траките', `<h3>Има много владетели, но само един може да бъде владетел на цяла Тракия!</h3><p class="center">Ти управляваш малък град в древна Тракия. Развивай го, обучавай армия и стани най-славният владетел. Срещу теб играят 28 компютърни владетели.</p>${loginForm}`, '', 1) + panel('Снимки от играта', shots(), 'оригинални');
 P.login = () => panel('Вход', loginForm, '', 1);
 P.register = () => panel('Регистрация', `<form data-form="register"><div class="form"><label for="ru">Владетел:</label><input id="ru" name="user" required minlength="3" maxlength="20" autocomplete="off"><label for="rc">Град:</label><input id="rc" name="city" maxlength="24" autocomplete="off" placeholder="по избор"><label for="rp">Парола:</label><input id="rp" name="pass" type="password" minlength="4" maxlength="40" autocomplete="new-password" placeholder="по избор"><label for="r2">Повтори:</label><input id="r2" name="pass2" type="password" maxlength="40" autocomplete="new-password"></div><p class="center" style="margin-top:10px"><button class="b">Регистрация</button></p></form><p class="center">Акаунтът се пази само в този браузър. Без парола всеки, който го ползва, може да влезе с името ти. Не използвай парола от друг сайт.</p>`, '', 1);
@@ -190,7 +239,7 @@ P.src = () => {
   const H = [['12.2006', 'Първа запазена версия, 2.00.'], ['08.2007', 'Версия 3.00.'], ['12.2007', 'Над 500 регистрирани.'], ['02.2008', 'Нов сайт в бета версия. Броячът тръгва отначало.'], ['05.2008', 'Форумът се мести на forum.trakite.net.'], ['09.2008', 'Играта е рестартирана.'], ['05.2009', 'Над 1 000 владетели.'], ['01.2010', '1 954 владетели.'], ['01.2011', '2 937 владетели.'], ['12.2011', '3 208 владетели. Последното запазено копие на играта.'], ['04.2012', 'Последната намерена реклама, в web-tourist.net.'], ['2013 и 2014', 'На адреса вече няма игра.']];
   return panel('Оригинал и догадки', `<table><tr><th>Източник</th><th>Част</th><th>Бележка</th></tr>${R.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</table>`, 'източници', 1) + panel('История на играта', `<table>${H.map(h => `<tr><td class="num val">${h[0]}</td><td>${h[1]}</td></tr>`).join('')}</table><p style="margin-top:10px">Запазените копия са в <a href="https://web.archive.org/web/*/trakite.net" target="_blank" rel="noopener">Интернет архива</a>.</p>`, 'история');
 };
-P.set = () => panel('Настройки', `<form class="row" data-form="speed"><label for="sp">Скорост на играта:</label><select id="sp" name="n">${[[1, 'като оригинала (1×)'], [10, '10×'], [60, '60×: 1 минута е 1 час'], [300, '300×'], [1000, '1000×: за тестове']].map(o => `<option value="${o[0]}"${o[0] === S.speed ? ' selected' : ''}>${o[1]}</option>`).join('')}</select><button class="b">Запази</button></form><p style="margin-top:8px">Докато играта е затворена, градът се развива със скорост 1×.</p><p><label><input type="checkbox" data-act="raids"${S.raids ? ' checked' : ''}> Компютърните владетели могат да ме нападат</label></p><h4>Запис</h4><p>Акаунтите се пазят в този браузър. Свали копие, ако ще сменяш браузър или компютър.</p><p class="row">${btn('Свали копие', 'export')}<label>Качи копие: <input type="file" accept=".json" data-act="import"></label></p><h4>Нова игра</h4><p>${btn(arg === 'reset' ? 'Сигурен ли си? Натисни пак' : 'Започни града отначало', 'reset')}</p>`, 'Настройки', 1);
+P.set = () => panel('Настройки', `<form class="row" data-form="speed"><label for="sp">Скорост на играта:</label><select id="sp" name="n">${[[1, 'като оригинала (1×)'], [10, '10×'], [60, '60×: 1 минута е 1 час'], [300, '300×'], [1000, '1000×: за тестове']].map(o => `<option value="${o[0]}"${o[0] === S.speed ? ' selected' : ''}>${o[1]}</option>`).join('')}</select><button class="b">Запази</button></form><p style="margin-top:8px">Докато играта е затворена, градът се развива със скорост 1×.</p><p><label><input type="checkbox" data-act="raids"${S.raids ? ' checked' : ''}> Компютърните владетели могат да ме нападат</label></p><h4>Запис</h4><p>Акаунтите се пазят в този браузър. Свали копие, ако ще сменяш браузър или компютър.</p><p class="row">${btn('Свали копие', 'export')}<label>Качи копие: <input type="file" accept=".json,application/json" data-act="import"></label></p><h4>Нова игра</h4><p>${btn(arg === 'reset' ? 'Сигурен ли си? Натисни пак' : 'Започни града отначало', 'reset')}</p>`, 'Настройки', 1);
 
 /* ---- frame ---- */
 function menu() {
@@ -198,7 +247,7 @@ function menu() {
   const it = (l, p) => `<button class="link" data-go="${p}" data-a=""${p === page ? ' aria-current="page"' : ''}>${l}</button>`;
   const A = S ? [['Градът', 'city'], ['Цивилни сгради', 'civ'], ['Военни сгради', 'mil'], ['Селяни и работници', 'people'], ['Обучение', 'train'], ['Научни открития', 'sci'], ['Пазар', 'market'], ['Армия', 'army'], ['Карта', 'map'], ['Съюзи', 'ally'], ['Класация', 'rank'], ['Съобщения' + (un ? ' (' + un + ')' : ''), 'msgs'], ['Настройки', 'set']] : [['Начало', 'home'], ['Вход', 'login'], ['Регистрация', 'register']];
   const B = [['Как се играе?', 'help'], ['Оригинал и догадки', 'src']];
-  $('#menu').innerHTML = panel('Меню', A.map(a => it(...a)).join('') + (S ? '<button class="link" data-act="logout">Изход</button>' : '')) + panel('Помощ', B.map(a => it(...a)).join('') + `<button class="link" data-act="gfx" title="Сменя рисунките. Градът и записите остават същите.">Графика: ${G.on ? 'нова' : 'стара'}</button>` + '<button class="link" data-act="fresh" title="Зарежда най-новата версия, като Ctrl+F5. Записите остават.">Обнови играта</button><button class="link" data-act="wipe" title="Изтрива всички градове в този браузър">Изтрий записите</button>');
+  $('#menu').innerHTML = panel('Меню', A.map(a => it(...a)).join('') + (S ? '<button class="link" data-act="logout">Изход</button>' : '')) + panel('Помощ', B.map(a => it(...a)).join('') + (S ? '<button class="link" data-act="export" title="Записва града във файл. Качи го от началната страница на друг браузър или компютър.">Свали града</button>' : '') + `<button class="link" data-act="gfx" title="Сменя рисунките. Градът и записите остават същите.">Графика: ${G.on ? 'нова' : 'стара'}</button>` + '<button class="link" data-act="fresh" title="Зарежда най-новата версия, като Ctrl+F5. Записите остават.">Обнови играта</button><button class="link" data-act="wipe" title="Изтрива всички градове в този браузър">Изтрий записите</button>');
 }
 function belt() { if (!S) { $('#belt').innerHTML = ''; return; } const c = T.cap(S); $('#belt').innerHTML = S.res.map((v, i) => `<span class="lab ${v >= c[i] ? 'full' : ''}" title="${T.RES[i]}: ${fmt(v)} от ${fmt(c[i])}">${ri(i)}<b data-res="${i}">${fmt(v)}</b></span>`).join('') + `<span class="lab">Слава: ${fmt(S.fame)}</span><span class="lab" data-clock>${when(S.t)}</span>`; }
 let sig = '';
@@ -241,7 +290,7 @@ document.addEventListener('click', e => {
     case 'invite': return done(T.allyInvite(S, +v), 'Поканата е приета'); case 'kick': return done(T.allyKick(S, +v));
     case 'clear': S.msgs = []; return done('');
     case 'reset': if (arg !== 'reset') { arg = 'reset'; return render(); } { const sp = S.speed; S = T.create(S.user, S.city); S.speed = sp; store(); toast('Новата игра започна', true); return go('city'); }
-    case 'export': { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], {type: 'application/json'})); a.download = 'trakite-save.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); return; }
+    case 'export': return download();
   }
 });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('svg a[data-go]')) go(e.target.dataset.go, e.target.dataset.a); });
@@ -249,13 +298,10 @@ document.addEventListener('input', e => { if (e.target.dataset.att) power(); });
 document.addEventListener('toggle', e => { const id = e.target.dataset && e.target.dataset.msg; if (id && e.target.open && S) { const m = S.msgs.find(x => x.id === +id); if (m && !m.read) { m.read = true; e.target.querySelector('summary').className = ''; menu(); store(); } } }, true);
 document.addEventListener('change', e => {
   if (e.target.dataset.act === 'raids') { S.raids = e.target.checked; if (!S.raids) S.raid = null; store(); }
-  if (e.target.dataset.act === 'import' && e.target.files[0]) e.target.files[0].text().then(t => {
-    const x = JSON.parse(t), num = v => typeof v === 'number' && Number.isFinite(v) && v >= 0, base = T.create(S.user, S.city);
-    if (x.v !== 1 || !Array.isArray(x.res) || x.res.length !== 4 || !x.res.every(num) || !Array.isArray(x.npcs) || x.npcs.length !== base.npcs.length || !num(x.t) || !num(x.fame) || !Object.keys(base.b).every(k => num(x.b && x.b[k]))) throw 0;
-    /* names inside the file are not trusted: computer rulers keep their built-in ones */
-    x.npcs = x.npcs.map((n, i) => ({...base.npcs[i], x: base.npcs[i].x, fame: num(n.fame) ? n.fame : base.npcs[i].fame, loot: num(n.loot) ? n.loot : 1, ally: String(n.ally || '').slice(0, 24)}));
-    const u = S.user, c = String(x.city || S.city).slice(0, 24); S = {...base, ...x, user: u, city: c}; T.advance(S, 0); signature(); store(); toast('Копието е заредено', true); go('city');
-  }).catch(() => { load(); S = db[S.user] ? db[S.user].save : S; toast('Файлът не е запис от играта'); });
+  if (e.target.dataset.act === 'import' && e.target.files[0]) {
+    const f = e.target.files[0], lp = $('#lp'), pass = lp ? lp.value : ''; e.target.value = '';                                          // the same file can be chosen again
+    f.text().then(t => importTown(t, pass), () => toast('Файлът не може да се прочете'));
+  }
 });
 document.addEventListener('submit', e => {
   const f = e.target, d = Object.fromEntries(new FormData(f)), v = f.dataset.v; e.preventDefault(); if (document.activeElement) document.activeElement.blur();
