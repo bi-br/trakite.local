@@ -122,13 +122,12 @@ function create(user, city) {
     msgId: 1, npcs, ally: null});
 }
 const npcAlly = i => i % 4 === 3 ? '' : ALLIES[i % 3];
-/* Adds the outer towns to a game that has only the first 28; changes nothing in a game that has them all. */
+/* Adds the outer towns to a game that has only the first 28, then spreads the towns out; changes nothing in a game that has both. */
 function grow(S) {
   if (S.x === 5) { S.x = S.y = HOME; for (const n of S.npcs) { n.x += OFF; n.y += OFF; } }   // saved when the map was 11 x 11
-  if (S.npcs.length !== NAMES.length) return S;
+  if (S.npcs.length !== NAMES.length) return spread(S);
   let spots = [];
-  const inner = v => v >= OFF && v < OFF + OLD;
-  for (let x = 0; x < SIZE; x++) for (let y = 0; y < SIZE; y++) if (!river(x, y) && !(inner(x) && inner(y))) spots.push([x, y]);
+  for (let x = 0; x < SIZE; x++) for (let y = 0; y < SIZE; y++) if (!river(x, y) && !inner({x, y}) && !S.npcs.some(n => n.x === x && n.y === y)) spots.push([x, y]);
   NAMES2.forEach((n, j) => {
     const i = NAMES.length + j, [x, y] = spots[Math.floor(rnd() * spots.length)];
     const apart = spots.filter(p => Math.max(Math.abs(p[0] - x), Math.abs(p[1] - y)) > 1);    // no two new towns side by side
@@ -137,7 +136,34 @@ function grow(S) {
     S.npcs.push({id: i, n, c: CITIES2[j], x, y, fame, ally: npcAlly(i), loot: 1});
     if (S.ally && !S.ally.mine && S.ally.n === npcAlly(i)) S.ally.members.push(i);
   });
-  return S;
+  return spread(S);
+}
+const inner = p => Math.min(p.x, p.y) >= OFF && Math.max(p.x, p.y) < OFF + OLD;
+/* Once per game: the middle was crowded, so only NEAR towns stay there and the rest move further away. No two towns
+   touch, and none touches the player's. Only places change: armies refer to towns by number. */
+const NEAR = 12;
+function spread(S) {
+  if (S.spread) return S;
+  const placed = [{x: HOME, y: HOME}], moving = [], free = (x, y) => placed.every(p => Math.max(Math.abs(p.x - x), Math.abs(p.y - y)) > 1);
+  let near = 0;
+  const outer = S.npcs.filter(n => !inner(n)), middle = S.npcs.filter(inner).sort((a, b) => inRange(S, b.fame) - inRange(S, a.fame) || a.id * 11 % 28 - b.id * 11 % 28);   // first those the player can attack, then weak and strong mixed
+  for (const n of outer.concat(middle)) {
+    const mid = inner(n);
+    if (free(n.x, n.y) && !(mid && near >= NEAR)) { placed.push(n); if (mid) near++; } else moving.push(n);
+  }
+  for (const n of moving) {
+    const spots = [];
+    for (let x = 0; x < SIZE; x++) for (let y = 0; y < SIZE; y++) if (!river(x, y) && inner({x, y}) === near < NEAR && free(x, y)) spots.push({x, y});
+    if (near < NEAR) near++;
+    if (!spots.length) { placed.push(n); continue; }
+    let best = null, room = -1;                                        // the roomiest of a few random places
+    for (let k = 0; k < 6; k++) {
+      const p = spots[Math.floor(rnd() * spots.length)], d = Math.min(...placed.map(o => Math.hypot(o.x - p.x, o.y - p.y)));
+      if (d > room) { room = d; best = p; }
+    }
+    n.x = best.x; n.y = best.y; placed.push(n);
+  }
+  S.spread = 1; return S;
 }
 function river(x, y) { return y - x === 4 || (y - x === 5 && x % 2 === 0); }
 

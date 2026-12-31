@@ -8,7 +8,7 @@ A rebuild of trakite.net, a Bulgarian browser strategy game set in ancient Thrac
 - Everyone plays their own game against 100 computer rulers. There is no server.
 - Accounts and progress stay in the browser you play in. **Помощ > Свали града** saves your town as a file. Choose that file on the front page of another browser or device to open it there; the game asks before it replaces a town with the same ruler.
 - To start, type a name and press **Играй**. No email is needed. Passwords are switched off for now, so anyone using the same browser can open any town in it by its name; `PASSWORDS` in `ui.js` turns them back on.
-- The world is 31 × 31 blocks and the map shows 11 × 11 of them. Move with the arrows on the map or the keyboard; **Моят град** returns to your town.
+- The world is 31 × 31 blocks and the map shows 11 × 11 of them. Move with the arrows on the map or the keyboard; **Моят град** returns to your town. Point at a town, or tap it, to see its name and fame.
 - To play offline, choose **Code > Download ZIP**, unpack it and open `index.html`.
 
 | File | What it is |

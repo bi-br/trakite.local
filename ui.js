@@ -56,7 +56,7 @@ function readTown(text) {
   if (new Set(at).size === N && f.npcs.every(free)) npcs.forEach((n, i) => { n.x = f.npcs[i].x + off; n.y = f.npcs[i].y + off; });                  // and their places on the map
   const msgs = arr(or(f.msgs, [])).slice(0, 100).map(m => ({id: pos(m.id), t: pos(m.t), s: str(m.s, 200), x: str(m.x, 4000), kind: str(m.kind, 10), read: !!m.read, ...(m.n == null ? {} : {n: pos(m.n)})}));
   const next = pos(or(f.nextHour, 0));
-  return T.grow({...base, t, speed: [1, 10, 60, 300, 1000].includes(f.speed) ? f.speed : 60, raids: f.raids !== false,
+  return T.grow({...base, spread: f.spread ? 1 : 0, t, speed: [1, 10, 60, 300, 1000].includes(f.speed) ? f.speed : 60, raids: f.raids !== false,
     res: arr(f.res, 4).map(pos), vill: pos(or(f.vill, 0)), work: arr(or(f.work, base.work), 4).map(pos), units: units(f.units),
     b: Object.fromEntries(Object.keys(base.b).map(k => [k, pos((f.b || {})[k])])), sci: Object.fromEntries(Object.keys(or(f.sci, {})).filter(k => f.sci[k]).map(k => [id(T.SCI, k), 1])),
     q: {build: job(T.B, Q.build), sci: job(T.SCI, Q.sci), civ: line('civ', v => idx(v, 4)), ...Object.fromEntries(['barr', 'range', 'stab', 'work'].map(k => [k, line(k, v => id(T.U, v))]))},
@@ -125,7 +125,7 @@ const inWorld = v => Math.max(MID, Math.min(T.SIZE - 1 - MID, v));       // the 
 const canMove = d => { const x = view.x + DIRS[d][0], y = view.y + DIRS[d][1]; return x === inWorld(x) && y === inWorld(y); };
 function look(x, y, m) {
   const a = document.activeElement, f = a && a.closest && a.closest('#main [data-act]'), k = f && f.dataset.act === 'move' ? `${f.tagName}[data-act=move][data-v=${f.dataset.v}]` : '';
-  view = {x: inWorld(x), y: inWorld(y)}; mark = m ? {x, y} : null; $('#main').innerHTML = P.map();
+  view = {x: inWorld(x), y: inWorld(y)}; mark = m ? {x, y} : null; tip = tapped = null; $('#main').innerHTML = P.map();
   const again = k && $('#main ' + k); if (again) again.focus({preventScroll: true});   // the page was redrawn: keep the pressed arrow selected
 }
 const move = d => { if (canMove(d)) look(view.x + DIRS[d][0], view.y + DIRS[d][1]); };
@@ -151,9 +151,9 @@ function map() {
     const x = x0 + i, y = y0 + j, a = x - T.OFF, b = y - T.OFF, [X, Y] = at(i, j), c = by[x + ',' + y], me = x === S.x && y === S.y, r = T.river(x, y), h = ((a * 7 + b * 13 + a * b) % 11 + 11) % 11;       // a, b: the middle of the world looks as it always did
     const tile = `<path d="${dia(X, Y)}" fill="${r ? '#0a93e8' : (x + y) % 2 ? '#5f9e26' : '#66a82b'}"/>`;
     if (c || me) { const ok = me || T.inRange(S, c.fame), lbl = me ? S.city + ` (твоят град), позиция ${spot(x, y)}` : `${c.c}, позиция ${spot(x, y)}, владетел ${c.n}, слава ${fmt(c.fame)}`;
-      o += `<a tabindex="0" role="link" aria-label="${esc(lbl)}" data-go="${me ? 'city' : 'whois'}" data-a="${me ? '' : c.id}"><title>${esc(lbl)}</title>${tile}<path class="hl" d="${dia(X, Y)}" fill="#ffffbb88"/>${me ? G.put('base', X, Y + 19, 6.6) : G.town(T.npcFort(c.fame), ok, X, Y + 19)}${G.hit(X, Y + 20, 40, 26)}</a>`;
-      names += `<text x="${X}" y="${Y + 38}" text-anchor="middle" font-size="11" pointer-events="none" fill="${me ? '#ffb' : '#fff'}" stroke="#000" stroke-width="3" paint-order="stroke">${esc(me ? S.city : c.c)}</text>`; }
-    else o += tile + (r ? ((a % 4 + 4) % 4 === 1 ? G.put('boat', X, Y + 21, 10) : '') : h < 3 ? G.put('oak', X - 9, Y + 17, 9) + G.put('oak', X + 9, Y + 21, 8) + G.put('oak', X - 2, Y + 27, 8) : h === 5 ? `<ellipse cx="${X}" cy="${Y + 18}" rx="15" ry="8" fill="#075b8c"/>` : h === 7 ? `<path d="M${X - 12} ${Y + 22}q12-18 24 0z" fill="#8a7a3a"/>` : ''); }
+      o += `<a tabindex="0" role="link" aria-label="${esc(lbl)}" data-go="${me ? 'city' : 'whois'}" data-a="${me ? '' : c.id}" data-tip="${me ? 'me' : c.id}">${tile}<path class="hl" d="${dia(X, Y)}" fill="#ffffbb88"/>${me ? G.put('base', X, Y + 19, 6.6) : G.town(T.npcFort(c.fame), ok, X, Y + 19)}${G.hit(X, Y + 20, 40, 26)}</a>`;
+      if (me) names += `<text x="${X}" y="${Y + 38}" text-anchor="middle" font-size="12" pointer-events="none" fill="#ffb" stroke="#000" stroke-width="3" paint-order="stroke">${esc(S.city)}</text>`; }
+    else o += tile + (r ? ((a % 4 + 4) % 4 === 1 ? G.put('boat', X, Y + 21, 10) : '') : h === 0 ? G.put('oak', X - 8, Y + 18, 9) + G.put('oak', X + 8, Y + 24, 8) : h === 1 ? G.put('oak', X, Y + 22, 9) : h === 5 ? `<ellipse cx="${X}" cy="${Y + 18}" rx="15" ry="8" fill="#075b8c"/>` : ''); }
   let nums = '';
   for (let k = 0; k < n; k++) {                                        // position numbers on the two left edges, like the original
     const [X, Y] = at(0, k), [P, Q] = at(k, n - 1), t = (x, y, v, c) => `<text class="n${c}" x="${x}" y="${y}" text-anchor="middle" font-size="12" fill="${v === S[c] ? '#ffb' : '#fff'}">${v + 1}</text>`;
@@ -162,8 +162,22 @@ function map() {
   if (mark) { const [X, Y] = at(mark.x - x0, mark.y - y0); nums += `<path class="mark" d="${dia(X, Y)}" fill="none" stroke="#ffb" stroke-width="3" pointer-events="none"/>`; }
   const arrow = (v, x, y, turn) => { const on = canMove(v); return `<g class="arr${on ? '' : ' off'}" ${on ? `data-act="move" data-v="${v}" tabindex="0"` : 'aria-disabled="true"'} role="button" aria-label="${DIRS[v][2]}"><title>${DIRS[v][2]}</title><g transform="translate(${x} ${y}) rotate(${turn})"><rect x="-42" y="-30" width="84" height="60" fill="transparent"/><path d="M-30-8h28v-12l32 20-32 20v-12h-28z" fill="#4fd32a" stroke="#143d08" stroke-width="2"/></g></g>`; };
   o += nums; names += arrow('nw', 130, 72, -153.4) + arrow('ne', 670, 72, -26.6) + arrow('sw', 130, 384, 153.4) + arrow('se', 670, 384, 26.6);
-  return `<svg class="scene" viewBox="0 0 800 440" role="group" aria-label="Карта на Тракия">${o}${names}</svg>`;
+  return `<div class="mapbox"><svg class="scene" viewBox="0 0 800 440" role="group" aria-label="Карта на Тракия">${o}${names}</svg><div id="tip">${tipFor(tip)}</div></div>`;
 }
+/* The label of one town: shown while the mouse or the keyboard is on it, on a phone after the first tap */
+let tip = null, tapped = null, touch = false;
+function tipFor(id) {
+  const me = id === 'me', c = me ? {c: S.city, fame: S.fame, x: S.x, y: S.y} : id != null && S.npcs[id]; if (!c) return '';
+  const i = c.x - view.x + MID, j = c.y - view.y + MID; if (Math.min(i, j) < 0 || Math.max(i, j) >= T.VIEW) return '';
+  const X = 400 + (i - j) * 36, Y = 30 + (i + j) * 18, low = Y < 110, left = X / 8;     // near the top the label goes below; sideways it always stays inside
+  return `<div style="left:${left}%;top:${(low ? Y + 42 : Y - 22) / 4.4}%;transform:translate(-${left}%,${low ? 0 : -100}%)"><b>${esc(c.c)}</b><br>Слава: <b class="val">${fmt(c.fame)}</b><br>Позиция: ${spot(c.x, c.y)}</div>`;
+}
+function showTip(id) { tip = id; if (id == null) tapped = null; const e = $('#tip'); if (e) e.innerHTML = tipFor(id); }
+const tipOf = e => { const a = e.target.closest && e.target.closest('.scene a[data-tip]'); return a ? a.dataset.tip : null; };
+document.addEventListener('pointerdown', e => { touch = e.pointerType === 'touch'; }, true);
+document.addEventListener('pointerover', e => { if (e.pointerType !== 'touch' && page === 'map' && S) { const id = tipOf(e); if (id !== tip) showTip(id); } });
+document.addEventListener('focusin', e => { const id = tipOf(e); if (id != null && !touch && e.target.matches(':focus-visible')) showTip(id); });
+document.addEventListener('focusout', e => { if (!touch && tipOf(e) === tip && tip != null && e.target.isConnected) showTip(null); });
 
 /* ---- pages ---- */
 const P = {};
@@ -213,7 +227,7 @@ P.train = () => {
 P.sci = () => panel('Научни открития', `<p>Академия: <b class="val">ниво ${S.b.acad}</b>. ${S.b.acad ? 'Всяко ниво отключва нови открития.' : link('Построй академия', 'mil', 'acad') + ', за да започнеш.'}</p>` + (S.q.sci ? `<div class="queue">Проучва се: <b>${T.SCI[S.q.sci.id].n}</b> ${prog(S.q.sci.start, S.q.sci.end)}</div>` : '') + `<table><tr><th>Откритие</th><th class="num">Академия</th><th>Цена и време</th><th></th></tr>${Object.keys(T.SCI).map(k => { const d = T.SCI[k], why = T.sciBlock(S, k); return `<tr><td>${G.sci(k)}<b>${d.n}</b></td><td class="num">${d.a}</td><td>${cost(d.cost)}<span class="cap">Време: ${dur(d.time * T.MIN)}</span></td><td>${S.sci[k] ? '<span class="plus">Открито</span>' : btn('Проучи', 'sci', k, !!why) + (why ? `<span class="why">${why}</span>` : '')}</td></tr>`; }).join('')}</table>`, 'по архива', 1);
 P.market = () => panel('Пазар', !S.b.market ? `<p class="center">Още нямаш пазар. ${link('Построй пазар', 'civ', 'market')}</p>` : `<p>Купуваш по 2 злато за единица и продаваш по 1 злато за 2 единици.</p><form class="row" data-form="trade"><select name="dir" aria-label="Действие"><option value="buy">Купи</option><option value="sell">Продай</option></select><input type="number" name="n" min="1" value="100" aria-label="Количество"><select name="i" aria-label="Ресурс">${[1, 2, 3].map(i => `<option value="${i}">${T.RES[i]}</option>`).join('')}</select><button class="b">Размени</button></form>`, '', 1);
 P.map = () => panel('Карта на Тракия', `<div class="maptop"><div><form class="row" data-form="jump"><span>Придвижване до</span>${['x', 'y'].map(k => `<label>${k.toUpperCase()} <input type="number" name="${k}" min="1" max="${T.SIZE}" value="${(mark || view)[k] + 1}" required></label>`).join('')}<button class="b">Давай</button></form><p>Гледаш позиция <b class="val" id="pos">${spot(view.x, view.y)}</b>. Моят град: <b class="val">${spot(S.x, S.y)}</b>.<br><span id="way">${wayHome()}</span></p>${btn('Моят град', 'home')}</div>
-  <figure>${overview()}<figcaption><span style="color:#ff8080">●</span> твоят град <span class="val">◇</span> тук гледаш</figcaption></figure></div>` + map() + '<p class="center" style="margin:8px 0 0">Местиш се със зелените стрелки или със стрелките на клавиатурата, по един блок на натискане.<br>Червени покриви: владетели, които можеш да нападнеш. Сиви: славата им е твърде малка или твърде голяма.<br>Колкото по-голям е градът, толкова по-славен е владетелят и по-високо е нивото на крепостта му.</p>', 'Тракия', 1);
+  <figure>${overview()}<figcaption><span style="color:#ff8080">●</span> твоят град <span class="val">◇</span> тук гледаш</figcaption></figure></div>` + map() + '<p class="center" style="margin:8px 0 0">Местиш се със зелените стрелки или със стрелките на клавиатурата, по един блок на натискане.<br>Посочи град, за да видиш името и славата му. На телефон го докосни веднъж за името и втори път, за да го отвориш.<br>Червени покриви: можеш да ги нападнеш. Сиви: славата им е твърде малка или твърде голяма. По-големите градове са по-славни.</p>', 'Тракия', 1);
 P.whois = () => {
   const n = S.npcs[arg]; if (!n) return P.map(); const ok = T.inRange(S, n.fame), have = Object.keys(S.units).filter(u => S.units[u] > 0);
   return panel(n.c, `${G.townImg(T.npcFort(n.fame), ok)}<div class="two"><div>${[['Владетел', n.n], ['Съюз', n.ally ? esc(n.ally) : 'няма'], ['Слава', fmt(n.fame)]].map(kv).join('')}</div><div>${[['Крепост', 'ниво ' + T.npcFort(n.fame)], ['Защита по разузнаване', 'около ' + fmt(T.npcDef(n))], ['Поход', '30 минути в посока']].map(kv).join('')}</div></div>
@@ -232,7 +246,7 @@ P.help = () => panel('Как се играе', `
 <h4>Крепост</h4><table><tr><th>Ниво</th><th class="num">Нужна слава</th><th class="num">Ресурси на час</th><th class="num">Защита</th></tr>${[1, 2, 3, 4, 5, 6, 7].map(l => `<tr><td>${l}</td><td class="num">${l > 1 ? fmt(T.FORT_FAME[l]) : ''}</td><td class="num">+${l * 10} от всеки</td><td class="num">+${l * 100}</td></tr>`).join('')}</table>
 <h4>Храна</h4><p>Всеки човек и войник яде 1 храна на час. Свърши ли храната, хората умират или бягат.</p>
 <h4>Атака</h4><p>Можеш да нападаш само владетели със слава от половината до двойната на твоята. Походът трае около 30 минути, а докладът идва, когато армията се върне.</p>
-<h4>Карта</h4><p>Светът е ${T.SIZE} на ${T.SIZE} блока, а на екрана се виждат ${T.VIEW} на ${T.VIEW}. Местиш се по един блок със стрелките и търсиш други градове. Бутонът „Моят град“ винаги те връща вкъщи, а числата по краищата показват позицията.</p>
+<h4>Карта</h4><p>Светът е ${T.SIZE} на ${T.SIZE} блока, а на екрана се виждат ${T.VIEW} на ${T.VIEW}. Местиш се по един блок със стрелките и търсиш други градове. Бутонът „Моят град“ винаги те връща вкъщи, а числата по краищата показват позицията. Името и славата на град се виждат, когато го посочиш с мишката.</p>
 <h4>Съюзи</h4><p>Касата побира до 10 000 от всеки ресурс. Наведнъж се даряват до 1 000.</p>`, 'по архива', 1);
 P.src = () => {
   const o = '<span class="tag o">от архива</span>', g = '<span class="tag g">догадка</span>';
@@ -256,7 +270,7 @@ let sig = '';
 const signature = () => S ? JSON.stringify([S.b, S.work, S.vill, S.units, S.sci, S.q.build, S.q.sci, ['civ', 'barr', 'range', 'stab', 'work'].map(k => S.q[k].map(q => q.left)), S.march.length, S.march.map(m => m.back), S.raid && 1, S.fame, S.msgs.length, S.msgId, S.ally]) : '';
 function render() { menu(); belt(); $('#main').innerHTML = (P[page] || P.home)(); sig = signature(); power(); }
 const PUB = ['home', 'login', 'register', 'help', 'src'];
-function go(p, a) { if (!S && !PUB.includes(p)) p = 'login'; if (S && ['home', 'login', 'register'].includes(p)) p = 'city'; page = p; arg = a === '' || a == null ? null : a; if (p === 'map' && arg !== 'back') { view = {x: S.x, y: S.y}; mark = null; } render(); const t = a && document.getElementById('b-' + a); if (t) t.scrollIntoView({block: 'center'}); else window.scrollTo(0, 0); }
+function go(p, a) { if (!S && !PUB.includes(p)) p = 'login'; if (S && ['home', 'login', 'register'].includes(p)) p = 'city'; page = p; tip = tapped = null; arg = a === '' || a == null ? null : a; if (p === 'map' && arg !== 'back') { view = {x: S.x, y: S.y}; mark = null; } render(); const t = a && document.getElementById('b-' + a); if (t) t.scrollIntoView({block: 'center'}); else window.scrollTo(0, 0); }
 function power() { const e = $('#pow'); if (e) e.textContent = fmt([...document.querySelectorAll('[data-att]')].reduce((a, i) => a + (Number(i.value) || 0) * i.dataset.att, 0) * (1 + 0.02 * (T.level(S) - 1))); }
 function done(err, ok) { if (err) toast(err); else { if (ok) toast(ok, true); store(); } if (S) render(); }
 
@@ -274,6 +288,7 @@ function tick() {
 tick.n = 0;
 
 document.addEventListener('click', e => {
+  if (touch && page === 'map' && S) { const id = tipOf(e); if (id !== tapped || id == null) { showTip(id); tapped = id; if (id != null) return void e.preventDefault(); } }   // first tap: the label, second: the town
   const g = e.target.closest('[data-go]'); if (g) { e.preventDefault(); return go(g.dataset.go, g.dataset.a); }
   const b = e.target.closest('button[data-act], svg [data-act]'); if (!b || b.disabled) return; const v = b.dataset.v;
   switch (b.dataset.act) {

@@ -6,8 +6,9 @@ const SIZE = {"base":[98.8,0.4249,0.6707],"stena":[147.6,0.3912,0.6974],"laborat
 const DIR = 'images/new/';
 const PIC = {fort: 'base', wall: 'stena', acad: 'laboratory', barr: 'barracks', range: 'archeryschool', stab: 'stable', work: 'rabotilnica', house: 'flats', m0: 'windgenerator', m1: 'metalextractor', m2: 'solarbattery', m3: 'foodplanting', hide: 'bank', market: 'market', s0: 'goldsilo', s1: 'metalsilo', s2: 'siliconsilo', s3: 'foodsilo'};
 const SCI = {sword: 'mech', spear: 'kopie', axe: 'bradva', bow: 'lak', lsword: 'dalagmech', lspear: 'dalgokopie', light: 'lekabrona', heavy: 'tejkabrona', char: 'kolesnica', echar: 'elitnakolesnica'};
-/* enemy towns: one picture for each fortress level, 1 to 7; TOWN is the scale on the map */
-const TOWN = [0, 7.6, 6.4, 5.4, 4.5, 4.2, 3.7, 3.3], town = (l, ok) => 'town' + l + (ok ? '' : 'far');
+/* enemy towns: one picture for each fortress level, 1 to 7; TOWN is the scale on the map:
+   34 to 68 units wide, so each fits on its block of 72 */
+const TOWN = [0, 5.5, 4.3, 3.8, 3.1, 3.05, 2.9, 2.65], town = (l, ok) => 'town' + l + (ok ? '' : 'far');
 const WORK = ['bx1', 'bx2', 'bx5', 'bx10'];
 const G = window.GFX = {
   DIR,
