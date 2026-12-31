@@ -14,11 +14,11 @@ A rebuild of trakite.net, a Bulgarian browser strategy game set in ancient Thrac
 | File | What it is |
 | --- | --- |
 | `index.html`, `style.css` | Page and styling |
-| `ui.js` | Screens, the old drawings, accounts and saving |
-| `gfx.js` | The new pictures and the switch between new and old graphics |
+| `ui.js` | Screens, accounts and saving |
+| `gfx.js` | Which picture belongs to what, and where it stands |
 | `game.js` | Game rules; comments mark each value as original or a guess |
 | `images/` | Original graphics from 2010, exactly as saved by the Internet Archive |
 | `images/new/` | New pictures of buildings, people, soldiers and discoveries, made for this rebuild |
 | `original/` | Older 2006 graphics and icon, and the original style sheets; kept for preservation, the game does not load them |
 
-The original town, map and building pictures were not saved in the archive, except as three small screenshots, so those are new drawings, made to match the screenshots. **Помощ > Графика** switches between two sets: the detailed new pictures and the simpler earlier drawings. The in-game page **Оригинал и догадки** lists what is original and what was filled in.
+The original town, map and building pictures were not saved in the archive, except as three small screenshots, so those are new drawings, made to match the screenshots. The in-game page **Оригинал и догадки** lists what is original and what was filled in.
