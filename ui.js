@@ -3,7 +3,6 @@
 const T = window.T, $ = s => document.querySelector(s), fmt = T.fmt;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const KEY = 'trakite.accounts.v1', SES = 'trakite.session';
-const TEST = {user: 'test', pass: 'trakia', city: 'Кабиле нова'};     // the ready-made local account
 let db = {}, S = null, page = 'home', arg = null, last = Date.now(), memOnly = false;
 
 /* ---- storage: everything stays in this browser ---- */
@@ -15,7 +14,15 @@ function store() {
   try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { if (!memOnly) { memOnly = true; toast('Браузърът не позволява запис. Играта ще се изгуби при затваряне.'); } }
 }
 function hash(s) { let a = 5381, b = 52711; for (const c of 'trakite:' + s) { a = (a * 33 ^ c.codePointAt(0)) >>> 0; b = (b * 31 + c.codePointAt(0)) >>> 0; } return a.toString(36) + b.toString(36); }
-function ensureTest() { if (!db[TEST.user]) put(TEST.user, {pass: hash(TEST.pass), save: T.create(TEST.user, TEST.city), seen: Date.now()}); }
+/* account.pass is '' for a ruler without a password */
+const find = name => { const k = String(name).trim().toLowerCase(); return Object.keys(db).find(u => u.toLowerCase() === k); };
+function found(user, city, pass) { put(user, {pass: pass ? hash(pass) : '', save: T.create(user, city.trim() || ('Град ' + user).slice(0, 24)), seen: Date.now()}); toast('Градът е основан', true); return enter(user); }
+const badName = u => u.length < 3 ? 'Името трябва да е поне 3 знака' : u.toLowerCase() in {} || u in {} ? 'Избери друго име' : '';
+function dropTest() { // earlier versions made a "test" account in every browser: forget it if unused, else keep the town without a password
+  const a = Object.prototype.hasOwnProperty.call(db, 'test') && db.test; if (!a || a.pass !== 'iur319bnu9b') return;
+  if (a.save && a.save.t > 0) a.pass = ''; else delete db.test;
+  try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { memOnly = true; }
+}
 function put(user, acc) { db[user] = acc; try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { memOnly = true; } }
 function enter(user) {
   const a = db[user]; S = a.save; last = Date.now();
@@ -97,10 +104,10 @@ function map() {
 /* ---- pages ---- */
 const P = {};
 const shots = () => `<div class="shots"><figure><img src="images/tn_grad.jpg" alt="Град в оригиналната игра" width="150" height="99"><figcaption>Градът</figcaption></figure><figure><img src="images/tn_resursi.png" alt="Страница с ресурси в оригиналната игра" width="150" height="72"><figcaption>Ресурсите</figcaption></figure><figure><img src="images/tn_karta.png" alt="Карта в оригиналната игра" width="150" height="96"><figcaption>Картата</figcaption></figure></div>`;
-const loginForm = `<form data-form="login"><div class="form"><label class="cap" for="lu">Владетел:</label><input id="lu" name="user" autocomplete="off" required maxlength="20"><label class="minus" for="lp">Парола:</label><input id="lp" name="pass" type="password" autocomplete="off" required maxlength="40"></div><p class="center" style="margin-top:10px"><button class="b">Вход</button></p></form><p class="center">${btn('Влез с тестовия акаунт', 'test')}</p><p class="center">${link('Регистрация', 'register')}</p>`;
+const loginForm = `<form data-form="login"><div class="form"><label class="cap" for="lu">Владетел:</label><input id="lu" name="user" autocomplete="off" required minlength="3" maxlength="20"><label class="minus" for="lp">Парола:</label><input id="lp" name="pass" type="password" autocomplete="off" maxlength="40" placeholder="по избор"></div><p class="center" style="margin-top:10px"><button class="b">Играй</button></p></form><p class="center">Стига само име. Ако е ново, веднага получаваш свой град.</p><p class="center">${link('Регистрация с име на града и парола', 'register')}</p>`;
 P.home = () => panel('Траките', `<h3>Има много владетели, но само един може да бъде владетел на цяла Тракия!</h3><p class="center">Ти управляваш малък град в древна Тракия. Развивай го, обучавай армия и стани най-славният владетел. Срещу теб играят 28 компютърни владетели.</p>${loginForm}`, '', 1) + panel('Снимки от играта', shots(), 'оригинални');
 P.login = () => panel('Вход', loginForm, '', 1);
-P.register = () => panel('Регистрация', `<form data-form="register"><div class="form"><label for="ru">Владетел:</label><input id="ru" name="user" required minlength="3" maxlength="20" autocomplete="off"><label for="rc">Град:</label><input id="rc" name="city" required minlength="2" maxlength="24" autocomplete="off"><label for="rp">Парола:</label><input id="rp" name="pass" type="password" required minlength="4" maxlength="40" autocomplete="new-password"><label for="r2">Повтори:</label><input id="r2" name="pass2" type="password" required maxlength="40" autocomplete="new-password"></div><p class="center" style="margin-top:10px"><button class="b">Регистрация</button></p></form><p class="center">Акаунтът се пази само в този браузър. Не използвай парола от друг сайт.</p>`, '', 1);
+P.register = () => panel('Регистрация', `<form data-form="register"><div class="form"><label for="ru">Владетел:</label><input id="ru" name="user" required minlength="3" maxlength="20" autocomplete="off"><label for="rc">Град:</label><input id="rc" name="city" maxlength="24" autocomplete="off" placeholder="по избор"><label for="rp">Парола:</label><input id="rp" name="pass" type="password" minlength="4" maxlength="40" autocomplete="new-password" placeholder="по избор"><label for="r2">Повтори:</label><input id="r2" name="pass2" type="password" maxlength="40" autocomplete="new-password"></div><p class="center" style="margin-top:10px"><button class="b">Регистрация</button></p></form><p class="center">Акаунтът се пази само в този браузър. Без парола всеки, който го ползва, може да влезе с името ти. Не използвай парола от друг сайт.</p>`, '', 1);
 P.city = () => {
   const r = T.rates(S), cp = T.cap(S), q = queues();
   return panel(esc(S.city), city() + '<p class="center" style="margin:8px 0 0">Натисни сграда или празно място, за да строиш.</p>', 'Градът', 1) +
@@ -204,7 +211,6 @@ document.addEventListener('click', e => {
   const g = e.target.closest('[data-go]'); if (g) { e.preventDefault(); return go(g.dataset.go, g.dataset.a); }
   const b = e.target.closest('button[data-act]'); if (!b || b.disabled) return; const v = b.dataset.v;
   switch (b.dataset.act) {
-    case 'test': ensureTest(); return enter(TEST.user);
     case 'logout': store(); S = null; try { sessionStorage.removeItem(SES); } catch (x) {} return go('home');
     case 'build': return done(T.build(S, v), 'Строежът започна');
     case 'sci': return done(T.research(S, v), 'Проучването започна');
@@ -232,8 +238,13 @@ document.addEventListener('submit', e => {
   const f = e.target, d = Object.fromEntries(new FormData(f)), v = f.dataset.v; e.preventDefault(); if (document.activeElement) document.activeElement.blur();
   const num = Number(d.n);
   switch (f.dataset.form) {
-    case 'login': { const a = Object.prototype.hasOwnProperty.call(db, d.user) && db[d.user]; if (!a || a.pass !== hash(d.pass)) return toast('Грешно име или парола'); return enter(d.user); }
-    case 'register': { const u = d.user.trim(); if (u.length < 3) return toast('Името трябва да е поне 3 знака'); if (u in {} || Object.prototype.hasOwnProperty.call(db, u)) return toast('Това име е заето'); if (d.pass !== d.pass2) return toast('Паролите не съвпадат'); put(u, {pass: hash(d.pass), save: T.create(u, d.city.trim() || 'Град'), seen: Date.now()}); return enter(u); }
+    case 'login': {
+      const n = d.user.trim(), k = find(n);
+      if (k) { const p = db[k].pass; if (p && !d.pass) return toast('Този владетел е с парола. Въведи я.'); if (p && p !== hash(d.pass)) return toast('Грешна парола'); return enter(k); }
+      if (d.pass) return toast('Няма такъв владетел. За нов град остави паролата празна или се регистрирай.');
+      const bad = badName(n); return bad ? toast(bad) : found(n, '', '');
+    }
+    case 'register': { const n = d.user.trim(), bad = badName(n); if (bad) return toast(bad); if (find(n)) return toast('Това име е заето'); if (d.pass !== d.pass2) return toast('Паролите не съвпадат'); return found(n, d.city, d.pass); }
     case 'hire': return done(T.hire(S, num), 'Селяните пристигнаха');
     case 'worker': return done(T.trainWorker(S, +v, num), 'Обучението започна');
     case 'dismiss': return done(T.dismiss(S, +v, num));
@@ -246,7 +257,7 @@ document.addEventListener('submit', e => {
   }
 });
 window.addEventListener('beforeunload', store); document.addEventListener('visibilitychange', () => { if (document.hidden) store(); });
-load(); ensureTest();
+load(); dropTest();
 let ses = null; try { ses = sessionStorage.getItem(SES); } catch (e) {}
 if (ses && Object.prototype.hasOwnProperty.call(db, ses)) enter(ses); else render();
 setInterval(tick, 1000); setInterval(() => { if (S) store(); }, 15000);

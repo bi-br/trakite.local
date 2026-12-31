@@ -7,7 +7,7 @@ A rebuild of trakite.net, a Bulgarian browser strategy game set in ancient Thrac
 
 - Everyone plays their own game against 28 computer rulers. There is no server.
 - Accounts and progress stay in the browser you play in. **Настройки > Свали копие** saves a backup file, and the same page loads it on another device.
-- The button **Влез с тестовия акаунт** opens a ready-made test town.
+- To start, type a name and press **Играй**. No email is needed, and a password is optional.
 - To play offline, choose **Code > Download ZIP**, unpack it and open `index.html`.
 
 | File | What it is |
