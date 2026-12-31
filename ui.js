@@ -29,7 +29,7 @@ function dropTest() { // earlier versions made a "test" account in every browser
 }
 function put(user, acc) { db[user] = acc; try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { memOnly = true; } }
 function enter(user) {
-  const a = db[user]; S = a.save; last = Date.now();
+  const a = db[user]; S = T.grow(a.save); last = Date.now();
   const off = Math.max(0, last - (a.seen || last)); if (off > 5 * T.MIN) T.advance(S, Math.min(off, 60 * 24 * T.HOUR));  // closed: real speed
   else T.advance(S, off * S.speed);
   try { sessionStorage.setItem(SES, user); } catch (e) {} store(); go('city');
@@ -47,15 +47,16 @@ function readTown(text) {
   const str = (v, n) => String(v == null ? '' : v).slice(0, n), arr = (v, n) => { need(Array.isArray(v) && (n == null || v.length === n)); return v; }, or = (v, d) => v == null ? d : v;
   const id = (o, v) => { need(typeof v === 'string' && has(o, v)); return v; }, idx = (v, n) => { need(Number.isInteger(v) && v >= 0 && v < n); return v; };
   const units = o => Object.fromEntries(Object.entries(or(o, {})).map(([k, v]) => [id(T.U, k), pos(v)]));
-  need(f && f.v === 1); const base = T.create(str(f.user, 20).trim(), str(f.city, 24).trim() || 'Град'), t = pos(f.t), N = base.npcs.length, Q = or(f.q, {});
+  need(f && f.v === 1); const base = T.create(str(f.user, 20).trim(), str(f.city, 24).trim() || 'Град'), t = pos(f.t), N = arr(f.npcs).length, off = N === T.OLD_TOWNS ? T.OFF : 0, Q = or(f.q, {});
+  need(off || N === base.npcs.length);                                 // files from the 11 x 11 map have only the first 28 towns
   const job = (o, j) => j ? {id: id(o, j.id), start: pos(j.start), end: pos(j.end)} : null;
   const line = (k, one) => arr(or(Q[k], [])).map(q => ({id: one(q.id), left: pos(q.left), each: Math.max(1, pos(q.each)), next: q.next ? Math.max(t, pos(q.next)) : 0}));
-  const npcs = arr(f.npcs, N).map((n, i) => ({...base.npcs[i], fame: pos(n.fame), loot: pos(or(n.loot, 1)), ally: str(n.ally, 24)}));   // rulers keep their built-in names
-  const at = f.npcs.map(n => n.x + ',' + n.y), free = n => Number.isInteger(n.x) && Number.isInteger(n.y) && n.x >= 0 && n.y >= 0 && n.x < T.SIZE && n.y < T.SIZE && !T.river(n.x, n.y) && !(n.x === 5 && n.y === 5);
-  if (new Set(at).size === N && f.npcs.every(free)) npcs.forEach((n, i) => { n.x = f.npcs[i].x; n.y = f.npcs[i].y; });                  // and their places on the map
+  const npcs = f.npcs.map((n, i) => ({...base.npcs[i], fame: pos(n.fame), loot: pos(or(n.loot, 1)), ally: str(n.ally, 24)}));   // rulers keep their built-in names
+  const at = f.npcs.map(n => n.x + ',' + n.y), free = n => Number.isInteger(n.x) && Number.isInteger(n.y) && Math.min(n.x, n.y) >= 0 && Math.max(n.x, n.y) < (off ? 11 : T.SIZE) && !T.river(n.x, n.y) && !(n.x + off === T.HOME && n.y + off === T.HOME);
+  if (new Set(at).size === N && f.npcs.every(free)) npcs.forEach((n, i) => { n.x = f.npcs[i].x + off; n.y = f.npcs[i].y + off; });                  // and their places on the map
   const msgs = arr(or(f.msgs, [])).slice(0, 100).map(m => ({id: pos(m.id), t: pos(m.t), s: str(m.s, 200), x: str(m.x, 4000), kind: str(m.kind, 10), read: !!m.read, ...(m.n == null ? {} : {n: pos(m.n)})}));
   const next = pos(or(f.nextHour, 0));
-  return {...base, t, speed: [1, 10, 60, 300, 1000].includes(f.speed) ? f.speed : 60, raids: f.raids !== false,
+  return T.grow({...base, t, speed: [1, 10, 60, 300, 1000].includes(f.speed) ? f.speed : 60, raids: f.raids !== false,
     res: arr(f.res, 4).map(pos), vill: pos(or(f.vill, 0)), work: arr(or(f.work, base.work), 4).map(pos), units: units(f.units),
     b: Object.fromEntries(Object.keys(base.b).map(k => [k, pos((f.b || {})[k])])), sci: Object.fromEntries(Object.keys(or(f.sci, {})).filter(k => f.sci[k]).map(k => [id(T.SCI, k), 1])),
     q: {build: job(T.B, Q.build), sci: job(T.SCI, Q.sci), civ: line('civ', v => idx(v, 4)), ...Object.fromEntries(['barr', 'range', 'stab', 'work'].map(k => [k, line(k, v => id(T.U, v))]))},
@@ -64,7 +65,7 @@ function readTown(text) {
       rep: m.back ? {win: !!m.rep.win, lost: units(m.rep.lost), fame: num(m.rep.fame), exp: num(m.rep.exp), enemy: num(m.rep.enemy), name: npcs[m.to].n, city: npcs[m.to].c} : null})),
     raid: f.raid ? {from: idx(f.raid.from, N), end: pos(f.raid.end)} : null, nextRaid: pos(or(f.nextRaid, t + 48 * T.HOUR)), nextHour: next > t && next <= t + T.HOUR ? next : t + T.HOUR,
     msgs, msgId: Math.max(0, pos(or(f.msgId, 0)), ...msgs.map(m => m.id)), npcs,
-    ally: f.ally ? {n: str(f.ally.n, 24), mine: !!f.ally.mine, box: arr(f.ally.box, 4).map(pos), info: str(f.ally.info, 160), members: arr(f.ally.members).map(i => idx(i, N))} : null};
+    ally: f.ally ? {n: str(f.ally.n, 24), mine: !!f.ally.mine, box: arr(f.ally.box, 4).map(pos), info: str(f.ally.info, 160), members: arr(f.ally.members).map(i => idx(i, N))} : null});
 }
 const about = s => `„${s.city}“ (${when(s.t)}, слава ${fmt(s.fame)})`;
 /* Logged in: replaces the open town. On the front page: opens as its own town under the ruler's name from the file. */
@@ -156,16 +157,53 @@ function city() {
   const arc = up => `<path d="M85 280A315 195 0 0 ${up ? 1 : 0} 715 280" fill="none" stroke="#6d6d75" stroke-width="${w + 8}"/><path d="M85 ${276 - w / 2}A315 195 0 0 ${up ? 1 : 0} 715 ${276 - w / 2}" fill="none" stroke="#a5a5ad" stroke-width="5"/>`;
   return `<svg class="scene" viewBox="0 0 800 530" role="group" aria-label="Изглед към града"><defs><pattern id="gr" width="36" height="30" patternUnits="userSpaceOnUse"><rect width="36" height="30" fill="#3f7424"/><path d="M4 8l2-4 2 4M22 20l2-5 2 5M14 26l1-3 2 3M30 6l1-3 2 3" stroke="#578f35" fill="none"/></pattern></defs><rect width="800" height="530" fill="url(#gr)"/><ellipse cx="400" cy="280" rx="305" ry="186" fill="#4b8229" opacity=".6"/>${wall ? arc(1) + tw(back) : `<ellipse cx="400" cy="280" rx="315" ry="195" fill="none" stroke="#7a6a3c" stroke-width="3" stroke-dasharray="10 8"/>`}${items.map(i => i[1]).join('')}${wall ? arc(0) + tw(front) : ''}</svg>`;
 }
+/* ---- the map: a window of VIEW x VIEW blocks on the world. Blocks count from 0 inside and from 1 on the screen. ---- */
+const MID = (T.VIEW - 1) / 2, spot = (x, y) => (x + 1) + ':' + (y + 1);
+let view = {x: T.HOME, y: T.HOME}, mark = null;                         // the block in the middle; the block someone jumped to
+/* x grows to the lower right and y to the lower left, so straight up on the screen is one block back on both */
+const DIRS = {nw: [-1, 0, 'Нагоре и наляво', '↖'], up: [-1, -1, 'Нагоре', '↑'], ne: [0, -1, 'Нагоре и надясно', '↗'], left: [-1, 1, 'Наляво', '←'],
+  right: [1, -1, 'Надясно', '→'], sw: [0, 1, 'Надолу и наляво', '↙'], down: [1, 1, 'Надолу', '↓'], se: [1, 0, 'Надолу и надясно', '↘']};
+const inWorld = v => Math.max(MID, Math.min(T.SIZE - 1 - MID, v));       // the window never leaves the world
+const canMove = d => { const x = view.x + DIRS[d][0], y = view.y + DIRS[d][1]; return x === inWorld(x) && y === inWorld(y); };
+function look(x, y, m) {
+  const a = document.activeElement, f = a && a.closest && a.closest('#main [data-act]'), k = f && f.dataset.act === 'move' ? `${f.tagName}[data-act=move][data-v=${f.dataset.v}]` : '';
+  view = {x: inWorld(x), y: inWorld(y)}; mark = m ? {x, y} : null; $('#main').innerHTML = P.map();
+  const again = k && $('#main ' + k); if (again) again.focus({preventScroll: true});   // the page was redrawn: keep the pressed arrow selected
+}
+const move = d => { if (canMove(d)) look(view.x + DIRS[d][0], view.y + DIRS[d][1]); };
+/* How far home is: the number of presses, using all eight arrows */
+function wayHome() {
+  const dx = S.x - view.x, dy = S.y - view.y, far = Math.max(Math.abs(dx), Math.abs(dy)); if (!far) return 'Градът ти е в средата на картата.';
+  const a = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * Math.PI / 4, sx = Math.round(Math.cos(a)), sy = Math.round(Math.sin(a));
+  const d = Object.values(DIRS).find(v => v[0] === sx && v[1] === sy);
+  return `Градът ти е на <b class="val">${far} ${far === 1 ? 'блок' : 'блока'}</b> оттук: <b class="val">${d[3]} ${d[2].toLowerCase()}</b>.`;
+}
+/* The whole world in small, turned like the big map: only the window and the own town, so other towns stay to be found */
+function overview() {
+  const at = (x, y) => [2 * (T.SIZE + x - y), x + y], d = (x, y, n) => { const p = [[x, y], [x + n, y], [x + n, y + n], [x, y + n]].map(q => at(...q).join(' ')); return 'M' + p.join('L') + 'z'; };
+  let w = ''; for (let x = 0; x < T.SIZE; x++) for (let y = 0; y < T.SIZE; y++) if (T.river(x, y)) w += d(x, y, 1);
+  const [hx, hy] = at(S.x + .5, S.y + .5);
+  return `<svg class="mini" viewBox="-2 -2 ${4 * T.SIZE + 4} ${2 * T.SIZE + 4}" role="img" aria-label="Целият свят: къде гледаш и къде е градът ти"><path d="${d(0, 0, T.SIZE)}" fill="#5f9e26" stroke="#143d08"/><path d="${w}" fill="#0a93e8"/><path class="win" d="${d(view.x - MID, view.y - MID, T.VIEW)}" fill="#ffffbb55" stroke="#ffb" stroke-width="1.5"/><circle class="me" cx="${hx}" cy="${hy}" r="2.6" fill="#e02020" stroke="#fff"/></svg>`;
+}
 function map() {
-  const n = T.SIZE, W = 72, H = 36, ox = 400, oy = 30, at = (x, y) => [ox + (x - y) * W / 2, oy + (x + y) * H / 2], by = {}; let o = '', names = '';
+  const n = T.VIEW, x0 = view.x - MID, y0 = view.y - MID, W = 72, H = 36, ox = 400, oy = 30, at = (x, y) => [ox + (x - y) * W / 2, oy + (x + y) * H / 2], by = {}; let o = '', names = '';
   S.npcs.forEach(c => { by[c.x + ',' + c.y] = c; });
-  for (let s = 0; s < 2 * n; s++) for (let x = 0; x < n; x++) { const y = s - x; if (y < 0 || y >= n) continue;
-    const [X, Y] = at(x, y), c = by[x + ',' + y], me = x === S.x && y === S.y, r = T.river(x, y), h = (x * 7 + y * 13 + x * y) % 11;
-    const tile = `<path d="M${X} ${Y}l${W / 2} ${H / 2}-${W / 2} ${H / 2}-${W / 2}-${H / 2}z" fill="${r ? '#0a93e8' : (x + y) % 2 ? '#5f9e26' : '#66a82b'}"/>`;
-    if (c || me) { const ok = me || T.inRange(S, c.fame), lbl = me ? S.city + ' (твоят град)' : `${c.c}, владетел ${c.n}, слава ${fmt(c.fame)}`;
-      o += `<a tabindex="0" role="link" aria-label="${esc(lbl)}" data-go="${me ? 'city' : 'whois'}" data-a="${me ? '' : c.id}"><title>${esc(lbl)}</title>${tile}<path class="hl" d="M${X} ${Y}l${W / 2} ${H / 2}-${W / 2} ${H / 2}-${W / 2}-${H / 2}z" fill="#ffffbb88"/>${G.on ? (me ? G.put('base', X, Y + 19, 6.6) : G.put(ok ? 'town' : 'townfar', X, Y + 19, 6)) + '</a>' : `<g transform="translate(${X} ${Y + 30}) scale(.36)">${me ? shapes.fort(0, 0) : box(-20, 0, 40, 20, 18, 12, '#e2d8c4', ok ? '#c4672a' : '#777') + box(22, 4, 40, 20, 22, 14, '#d5c8ae', ok ? '#a94a20' : '#666')}</g></a>`}`;
+  const dia = (X, Y) => `M${X} ${Y}l${W / 2} ${H / 2}-${W / 2} ${H / 2}-${W / 2}-${H / 2}z`;
+  for (let s = 0; s < 2 * n; s++) for (let i = 0; i < n; i++) { const j = s - i; if (j < 0 || j >= n) continue;
+    const x = x0 + i, y = y0 + j, a = x - T.OFF, b = y - T.OFF, [X, Y] = at(i, j), c = by[x + ',' + y], me = x === S.x && y === S.y, r = T.river(x, y), h = ((a * 7 + b * 13 + a * b) % 11 + 11) % 11;       // a, b: the middle of the world looks as it always did
+    const tile = `<path d="${dia(X, Y)}" fill="${r ? '#0a93e8' : (x + y) % 2 ? '#5f9e26' : '#66a82b'}"/>`;
+    if (c || me) { const ok = me || T.inRange(S, c.fame), lbl = me ? S.city + ` (твоят град), позиция ${spot(x, y)}` : `${c.c}, позиция ${spot(x, y)}, владетел ${c.n}, слава ${fmt(c.fame)}`;
+      o += `<a tabindex="0" role="link" aria-label="${esc(lbl)}" data-go="${me ? 'city' : 'whois'}" data-a="${me ? '' : c.id}"><title>${esc(lbl)}</title>${tile}<path class="hl" d="${dia(X, Y)}" fill="#ffffbb88"/>${G.on ? (me ? G.put('base', X, Y + 19, 6.6) : G.put(ok ? 'town' : 'townfar', X, Y + 19, 6)) + '</a>' : `<g transform="translate(${X} ${Y + 30}) scale(.36)">${me ? shapes.fort(0, 0) : box(-20, 0, 40, 20, 18, 12, '#e2d8c4', ok ? '#c4672a' : '#777') + box(22, 4, 40, 20, 22, 14, '#d5c8ae', ok ? '#a94a20' : '#666')}</g></a>`}`;
       names += `<text x="${X}" y="${Y + 38}" text-anchor="middle" font-size="11" pointer-events="none" fill="${me ? '#ffb' : '#fff'}" stroke="#000" stroke-width="3" paint-order="stroke">${esc(me ? S.city : c.c)}</text>`; }
-    else o += tile + (r ? (G.on && x % 4 === 1 ? G.put('boat', X, Y + 21, 10) : '') : h < 3 ? (G.on ? G.put('oak', X - 9, Y + 17, 9) + G.put('oak', X + 9, Y + 21, 8) + G.put('oak', X - 2, Y + 27, 8) : tree(X, Y + 24, .6)) : h === 5 ? `<ellipse cx="${X}" cy="${Y + 18}" rx="15" ry="8" fill="#075b8c"/>` : h === 7 ? `<path d="M${X - 12} ${Y + 22}q12-18 24 0z" fill="#8a7a3a"/>` : ''); }
+    else o += tile + (r ? (G.on && (a % 4 + 4) % 4 === 1 ? G.put('boat', X, Y + 21, 10) : '') : h < 3 ? (G.on ? G.put('oak', X - 9, Y + 17, 9) + G.put('oak', X + 9, Y + 21, 8) + G.put('oak', X - 2, Y + 27, 8) : tree(X, Y + 24, .6)) : h === 5 ? `<ellipse cx="${X}" cy="${Y + 18}" rx="15" ry="8" fill="#075b8c"/>` : h === 7 ? `<path d="M${X - 12} ${Y + 22}q12-18 24 0z" fill="#8a7a3a"/>` : ''); }
+  let nums = '';
+  for (let k = 0; k < n; k++) {                                        // position numbers on the two left edges, like the original
+    const [X, Y] = at(0, k), [P, Q] = at(k, n - 1), t = (x, y, v, c) => `<text class="n${c}" x="${x}" y="${y}" text-anchor="middle" font-size="12" fill="${v === S[c] ? '#ffb' : '#fff'}">${v + 1}</text>`;
+    nums += t(X - 29, Y + 8, y0 + k, 'y') + t(P - 26, Q + 49, x0 + k, 'x');
+  }
+  if (mark) { const [X, Y] = at(mark.x - x0, mark.y - y0); nums += `<path class="mark" d="${dia(X, Y)}" fill="none" stroke="#ffb" stroke-width="3" pointer-events="none"/>`; }
+  const arrow = (v, x, y, turn) => { const on = canMove(v); return `<g class="arr${on ? '' : ' off'}" ${on ? `data-act="move" data-v="${v}" tabindex="0"` : 'aria-disabled="true"'} role="button" aria-label="${DIRS[v][2]}"><title>${DIRS[v][2]}</title><g transform="translate(${x} ${y}) rotate(${turn})"><rect x="-42" y="-30" width="84" height="60" fill="transparent"/><path d="M-30-8h28v-12l32 20-32 20v-12h-28z" fill="#4fd32a" stroke="#143d08" stroke-width="2"/></g></g>`; };
+  o += nums; names += arrow('nw', 130, 72, -153.4) + arrow('ne', 670, 72, -26.6) + arrow('sw', 130, 384, 153.4) + arrow('se', 670, 384, 26.6);
   return `<svg class="scene" viewBox="0 0 800 440" role="group" aria-label="Карта на Тракия">${o}${names}</svg>`;
 }
 
@@ -216,11 +254,13 @@ P.train = () => {
 };
 P.sci = () => panel('Научни открития', `<p>Академия: <b class="val">ниво ${S.b.acad}</b>. ${S.b.acad ? 'Всяко ниво отключва нови открития.' : link('Построй академия', 'mil', 'acad') + ', за да започнеш.'}</p>` + (S.q.sci ? `<div class="queue">Проучва се: <b>${T.SCI[S.q.sci.id].n}</b> ${prog(S.q.sci.start, S.q.sci.end)}</div>` : '') + `<table><tr><th>Откритие</th><th class="num">Академия</th><th>Цена и време</th><th></th></tr>${Object.keys(T.SCI).map(k => { const d = T.SCI[k], why = T.sciBlock(S, k); return `<tr><td>${G.sci(k)}<b>${d.n}</b></td><td class="num">${d.a}</td><td>${cost(d.cost)}<span class="cap">Време: ${dur(d.time * T.MIN)}</span></td><td>${S.sci[k] ? '<span class="plus">Открито</span>' : btn('Проучи', 'sci', k, !!why) + (why ? `<span class="why">${why}</span>` : '')}</td></tr>`; }).join('')}</table>`, 'по архива', 1);
 P.market = () => panel('Пазар', !S.b.market ? `<p class="center">Още нямаш пазар. ${link('Построй пазар', 'civ', 'market')}</p>` : `<p>Купуваш по 2 злато за единица и продаваш по 1 злато за 2 единици.</p><form class="row" data-form="trade"><select name="dir" aria-label="Действие"><option value="buy">Купи</option><option value="sell">Продай</option></select><input type="number" name="n" min="1" value="100" aria-label="Количество"><select name="i" aria-label="Ресурс">${[1, 2, 3].map(i => `<option value="${i}">${T.RES[i]}</option>`).join('')}</select><button class="b">Размени</button></form>`, '', 1);
-P.map = () => panel('Карта на Тракия', map() + '<p class="center" style="margin:8px 0 0">Червени покриви: владетели, които можеш да нападнеш. Сиви: славата им е твърде малка или твърде голяма.</p>', 'Тракия', 1);
+P.map = () => panel('Карта на Тракия', `<div class="maptop"><div><form class="row" data-form="jump"><span>Придвижване до</span>${['x', 'y'].map(k => `<label>${k.toUpperCase()} <input type="number" name="${k}" min="1" max="${T.SIZE}" value="${(mark || view)[k] + 1}" required></label>`).join('')}<button class="b">Давай</button></form><p>Гледаш позиция <b class="val" id="pos">${spot(view.x, view.y)}</b>. Моят град: <b class="val">${spot(S.x, S.y)}</b>.<br><span id="way">${wayHome()}</span></p>${btn('Моят град', 'home')}</div>
+  <div class="pad">${['up', 'left', 'right', 'down'].map(d => `<button class="b ${d}" data-act="move" data-v="${d}" aria-label="${DIRS[d][2]}" title="${DIRS[d][2]}"${canMove(d) ? '' : ' disabled'}>${DIRS[d][3]}</button>`).join('')}</div>
+  <figure>${overview()}<figcaption><span style="color:#ff8080">●</span> твоят град <span class="val">◇</span> тук гледаш</figcaption></figure></div>` + map() + '<p class="center" style="margin:8px 0 0">Местиш се с бутоните или със стрелките на клавиатурата, по един блок на натискане.<br>Червени покриви: владетели, които можеш да нападнеш. Сиви: славата им е твърде малка или твърде голяма.</p>', 'Тракия', 1);
 P.whois = () => {
   const n = S.npcs[arg]; if (!n) return P.map(); const ok = T.inRange(S, n.fame), have = Object.keys(S.units).filter(u => S.units[u] > 0);
   return panel(n.c, `<div class="two"><div>${[['Владетел', n.n], ['Съюз', n.ally ? esc(n.ally) : 'няма'], ['Слава', fmt(n.fame)]].map(kv).join('')}</div><div>${[['Крепост', 'ниво ' + T.npcFort(n.fame)], ['Защита по разузнаване', 'около ' + fmt(T.npcDef(n))], ['Поход', '30 минути в посока']].map(kv).join('')}</div></div>
-  <h4>Атака</h4>${!ok ? `<p>Можеш да нападаш само владетели със слава от ${fmt(Math.ceil(S.fame / 2))} до ${fmt(S.fame * 2)}.</p>` : !have.length ? `<p>Нямаш войници в града. ${link('Обучи войници', 'train', 'barr')}</p>` : `<form data-form="attack" data-v="${n.id}"><table><tr><th>Единица</th><th class="num">В града</th><th class="num">Атака</th><th>Изпрати</th></tr>${have.map(u => `<tr><td>${T.U[u].n}</td><td class="num">${S.units[u]}</td><td class="num">${T.U[u].att}</td><td><input type="number" name="${u}" min="0" max="${S.units[u]}" value="${S.units[u]}" data-att="${T.U[u].att}" aria-label="Изпрати: ${T.U[u].n}"></td></tr>`).join('')}</table><p style="margin-top:8px">Обща атака: <b class="val" id="pow"></b></p><button class="b">Атакувай</button></form>`}<p style="margin-top:12px">${link('Назад към картата', 'map')}</p>`, 'Владетел', 1);
+  <h4>Атака</h4>${!ok ? `<p>Можеш да нападаш само владетели със слава от ${fmt(Math.ceil(S.fame / 2))} до ${fmt(S.fame * 2)}.</p>` : !have.length ? `<p>Нямаш войници в града. ${link('Обучи войници', 'train', 'barr')}</p>` : `<form data-form="attack" data-v="${n.id}"><table><tr><th>Единица</th><th class="num">В града</th><th class="num">Атака</th><th>Изпрати</th></tr>${have.map(u => `<tr><td>${T.U[u].n}</td><td class="num">${S.units[u]}</td><td class="num">${T.U[u].att}</td><td><input type="number" name="${u}" min="0" max="${S.units[u]}" value="${S.units[u]}" data-att="${T.U[u].att}" aria-label="Изпрати: ${T.U[u].n}"></td></tr>`).join('')}</table><p style="margin-top:8px">Обща атака: <b class="val" id="pow"></b></p><button class="b">Атакувай</button></form>`}<p style="margin-top:12px">${link('Назад към картата', 'map', 'back')}</p>`, 'Владетел', 1);
 };
 P.army = () => { const u = Object.keys(S.units).filter(k => S.units[k] > 0); return panel('Армия', (queues() || '') + (u.length ? `<table><tr><th>Единица</th><th class="num">Брой</th><th class="num">Атака</th><th class="num">Защита</th></tr>${u.map(k => `<tr><td>${G.unit(k)}${T.U[k].n}</td><td class="num val">${S.units[k]}</td><td class="num">${fmt(S.units[k] * T.U[k].att)}</td><td class="num">${fmt(S.units[k] * T.U[k].def)}</td></tr>`).join('')}</table>` : `<p class="center">В града няма войници. ${link('Обучи войници', 'train', 'barr')}</p>`) + `<p style="margin-top:10px">За атака избери град от ${link('картата', 'map')}.</p>`, 'Армия', 1); };
 P.msgs = () => panel('Съобщения', S.msgs.length ? `<p class="row">${btn('Изтрий всички', 'clear')}</p>` + S.msgs.map(m => `<details class="msg" data-msg="${m.id}"><summary class="${m.read ? '' : 'unread'}"><span class="${m.kind === 'win' ? 'plus' : m.kind === 'loss' || m.kind === 'hunger' ? 'minus' : ''}">${esc(m.s)}</span><time>${when(m.t)}</time></summary><pre>${esc(m.x)}</pre></details>`).join('') : '<p class="center">Няма съобщения.</p>', 'Поща', 1);
@@ -235,11 +275,12 @@ P.help = () => panel('Как се играе', `
 <h4>Крепост</h4><table><tr><th>Ниво</th><th class="num">Нужна слава</th><th class="num">Ресурси на час</th><th class="num">Защита</th></tr>${[1, 2, 3, 4, 5, 6, 7].map(l => `<tr><td>${l}</td><td class="num">${l > 1 ? fmt(T.FORT_FAME[l]) : ''}</td><td class="num">+${l * 10} от всеки</td><td class="num">+${l * 100}</td></tr>`).join('')}</table>
 <h4>Храна</h4><p>Всеки човек и войник яде 1 храна на час. Свърши ли храната, хората умират или бягат.</p>
 <h4>Атака</h4><p>Можеш да нападаш само владетели със слава от половината до двойната на твоята. Походът трае около 30 минути, а докладът идва, когато армията се върне.</p>
+<h4>Карта</h4><p>Светът е ${T.SIZE} на ${T.SIZE} блока, а на екрана се виждат ${T.VIEW} на ${T.VIEW}. Местиш се по един блок със стрелките и търсиш други градове. Бутонът „Моят град“ винаги те връща вкъщи, а числата по краищата показват позицията.</p>
 <h4>Съюзи</h4><p>Касата побира до 10 000 от всеки ресурс. Наведнъж се даряват до 1 000.</p>`, 'по архива', 1);
 P.src = () => {
   const o = '<span class="tag o">от архива</span>', g = '<span class="tag g">догадка</span>';
-  const R = [[o, 'Лого, рамки, фонове и трите малки снимки', 'Файловете са от 2010 и 2011 г.'], [o, 'Разположение на страниците и главното меню', 'По запазената начална страница от 2011 г.'], [o, 'Сградите, максималните им нива и условията', '12 цивилни и 7 военни'], [o, 'Крепост: слава, ресурси и защита по нива', ''], [o, 'Стена, скривалище и складове', 'По 100 защита, 2000 скрити и 5000 място на ниво'], [o, '20 души на жилище и мина, по 10 добив на работник, 1 храна на човек', 'Дали е било „на час“, не е записано'], [o, 'Цена 100 злато за селянин или работник', 'През 2008 г. е била от 101 до 701 според крепостта'], [o, 'Десетте научни открития с цени и времена', ''], [o, 'Граница по слава, 30 минути поход и доклад при връщане', ''], [o, 'Лимити на съюзите', ''],
-    [g, 'Цени и времена за строеж, слава от сгради', 'Няма запазени страници'], [g, '26-те военни единици', 'Броят е верен. Имената са съставени от откритията, а числата са измислени'], [g, 'Формула за битка, плячка, слава и опит', ''], [g, 'Цени на пазара и начални ресурси', ''], [g, 'Рисунките на града, картата, сградите и войниците', 'И новата, и старата графика са нарисувани наново по снимките от 100 пиксела'], [g, 'Компютърните владетели', 'Заместват истинските играчи. Имената са на тракийски царе и градове'], [g, 'Скоростта на играта', 'Оригиналът е бил в реално време']];
+  const R = [[o, 'Лого, рамки, фонове и трите малки снимки', 'Файловете са от 2010 и 2011 г.'], [o, 'Разположение на страниците и главното меню', 'По запазената начална страница от 2011 г.'], [o, 'Сградите, максималните им нива и условията', '12 цивилни и 7 военни'], [o, 'Крепост: слава, ресурси и защита по нива', ''], [o, 'Стена, скривалище и складове', 'По 100 защита, 2000 скрити и 5000 място на ниво'], [o, '20 души на жилище и мина, по 10 добив на работник, 1 храна на човек', 'Дали е било „на час“, не е записано'], [o, 'Цена 100 злато за селянин или работник', 'През 2008 г. е била от 101 до 701 според крепостта'], [o, 'Десетте научни открития с цени и времена', ''], [o, 'Граница по слава, 30 минути поход и доклад при връщане', ''], [o, 'Карта със зелени стрелки, числа по краищата и полета за позиция', 'По малката снимка на картата. Надписите в нея не се четат сигурно'], [o, 'Лимити на съюзите', ''],
+    [g, 'Цени и времена за строеж, слава от сгради', 'Няма запазени страници'], [g, '26-те военни единици', 'Броят е верен. Имената са съставени от откритията, а числата са измислени'], [g, 'Формула за битка, плячка, слава и опит', ''], [g, 'Цени на пазара и начални ресурси', ''], [g, 'Рисунките на града, картата, сградите и войниците', 'И новата, и старата графика са нарисувани наново по снимките от 100 пиксела'], [g, 'Размерът на света и местата на градовете', '31 на 31 блока, от които се виждат 11 на 11'], [g, 'Компютърните владетели', 'Заместват истинските играчи. Имената са на тракийски царе и градове'], [g, 'Скоростта на играта', 'Оригиналът е бил в реално време']];
   const H = [['12.2006', 'Първа запазена версия, 2.00.'], ['08.2007', 'Версия 3.00.'], ['12.2007', 'Над 500 регистрирани.'], ['02.2008', 'Нов сайт в бета версия. Броячът тръгва отначало.'], ['05.2008', 'Форумът се мести на forum.trakite.net.'], ['09.2008', 'Играта е рестартирана.'], ['05.2009', 'Над 1 000 владетели.'], ['01.2010', '1 954 владетели.'], ['01.2011', '2 937 владетели.'], ['12.2011', '3 208 владетели. Последното запазено копие на играта.'], ['04.2012', 'Последната намерена реклама, в web-tourist.net.'], ['2013 и 2014', 'На адреса вече няма игра.']];
   return panel('Оригинал и догадки', `<table><tr><th>Източник</th><th>Част</th><th>Бележка</th></tr>${R.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</table>`, 'източници', 1) + panel('История на играта', `<table>${H.map(h => `<tr><td class="num val">${h[0]}</td><td>${h[1]}</td></tr>`).join('')}</table><p style="margin-top:10px">Запазените копия са в <a href="https://web.archive.org/web/*/trakite.net" target="_blank" rel="noopener">Интернет архива</a>.</p>`, 'история');
 };
@@ -258,7 +299,7 @@ let sig = '';
 const signature = () => S ? JSON.stringify([S.b, S.work, S.vill, S.units, S.sci, S.q.build, S.q.sci, ['civ', 'barr', 'range', 'stab', 'work'].map(k => S.q[k].map(q => q.left)), S.march.length, S.march.map(m => m.back), S.raid && 1, S.fame, S.msgs.length, S.msgId, S.ally]) : '';
 function render() { menu(); belt(); $('#main').innerHTML = (P[page] || P.home)(); sig = signature(); power(); }
 const PUB = ['home', 'login', 'register', 'help', 'src'];
-function go(p, a) { if (!S && !PUB.includes(p)) p = 'login'; if (S && ['home', 'login', 'register'].includes(p)) p = 'city'; page = p; arg = a === '' || a == null ? null : a; render(); const t = a && document.getElementById('b-' + a); if (t) t.scrollIntoView({block: 'center'}); else window.scrollTo(0, 0); }
+function go(p, a) { if (!S && !PUB.includes(p)) p = 'login'; if (S && ['home', 'login', 'register'].includes(p)) p = 'city'; page = p; arg = a === '' || a == null ? null : a; if (p === 'map' && arg !== 'back') { view = {x: S.x, y: S.y}; mark = null; } render(); const t = a && document.getElementById('b-' + a); if (t) t.scrollIntoView({block: 'center'}); else window.scrollTo(0, 0); }
 function power() { const e = $('#pow'); if (e) e.textContent = fmt([...document.querySelectorAll('[data-att]')].reduce((a, i) => a + (Number(i.value) || 0) * i.dataset.att, 0) * (1 + 0.02 * (T.level(S) - 1))); }
 function done(err, ok) { if (err) toast(err); else { if (ok) toast(ok, true); store(); } if (S) render(); }
 
@@ -277,7 +318,7 @@ tick.n = 0;
 
 document.addEventListener('click', e => {
   const g = e.target.closest('[data-go]'); if (g) { e.preventDefault(); return go(g.dataset.go, g.dataset.a); }
-  const b = e.target.closest('button[data-act]'); if (!b || b.disabled) return; const v = b.dataset.v;
+  const b = e.target.closest('button[data-act], svg [data-act]'); if (!b || b.disabled) return; const v = b.dataset.v;
   switch (b.dataset.act) {
     case 'fresh': b.disabled = true; b.textContent = 'Обновява се…';   // like Ctrl+F5: fetch the files again, saves are not touched
       return void Promise.allSettled(['./', 'style.css', 'game.js', 'gfx.js', 'ui.js'].map(f => fetch(f, {cache: 'reload'}))).then(() => location.reload());
@@ -295,9 +336,14 @@ document.addEventListener('click', e => {
     case 'clear': S.msgs = []; return done('');
     case 'reset': if (arg !== 'reset') { arg = 'reset'; return render(); } { const sp = S.speed; S = T.create(S.user, S.city); S.speed = sp; store(); toast('Новата игра започна', true); return go('city'); }
     case 'export': return download();
+    case 'move': return move(v); case 'home': return look(S.x, S.y);
   }
 });
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('svg a[data-go]')) go(e.target.dataset.go, e.target.dataset.a); });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('svg a[data-go]')) go(e.target.dataset.go, e.target.dataset.a);
+  if (e.key === 'Enter' && e.target.matches('svg [data-act=move]')) move(e.target.dataset.v);
+  const d = {ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right'}[e.key];
+  if (d && S && page === 'map' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) { e.preventDefault(); if (!e.repeat) move(d); }   // one block per press
+});
 document.addEventListener('input', e => { if (e.target.dataset.att) power(); });
 document.addEventListener('toggle', e => { const id = e.target.dataset && e.target.dataset.msg; if (id && e.target.open && S) { const m = S.msgs.find(x => x.id === +id); if (m && !m.read) { m.read = true; e.target.querySelector('summary').className = ''; menu(); store(); } } }, true);
 document.addEventListener('change', e => {
@@ -326,6 +372,7 @@ document.addEventListener('submit', e => {
     case 'attack': { const r = T.attack(S, +v, d); if (!r) { toast('Армията тръгна', true); store(); return go('army'); } return done(r); }
     case 'found': return done(T.allyFound(S, d.n)); case 'give': return done(T.allyMove(S, 'give', d.i, num), 'Дарението е прието'); case 'take': return done(T.allyMove(S, 'take', d.i, num));
     case 'info': S.ally.info = d.n.slice(0, 160); return done('', 'Запазено');
+    case 'jump': { const c = v => Math.max(0, Math.min(T.SIZE - 1, Math.round(Number(v) || 1) - 1)); return look(c(d.x), c(d.y), true); }
     case 'speed': S.speed = [1, 10, 60, 300, 1000].includes(num) ? num : 60; return done('', 'Скоростта е сменена');
   }
 });

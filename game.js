@@ -92,7 +92,12 @@ const U = {};
 const NAMES = ['Терес', 'Ситалк', 'Севт', 'Котис', 'Амадок', 'Берисад', 'Керсеблепт', 'Спарадок', 'Реметалк', 'Резос', 'Дромихет', 'Буребиста', 'Скорило', 'Диурпаней', 'Скостодок', 'Адей', 'Хебризелм', 'Раскупор', 'Мостис', 'Садала', 'Медок', 'Кетрипор', 'Ройгос', 'Абруполис', 'Орол', 'Мукапор', 'Питрос', 'Динис'];
 const CITIES = ['Кабиле', 'Севтополис', 'Ускудама', 'Бизия', 'Кипсела', 'Одесос', 'Месамбрия', 'Перперикон', 'Хелис', 'Сердика', 'Пулпудева', 'Берое', 'Дурсупара', 'Маронея', 'Анхиало', 'Бергула', 'Дорискос', 'Визица', 'Козарка', 'Ейон', 'Абдера', 'Драма', 'Татул', 'Пистирос', 'Аполония', 'Салмидесос', 'Ясния', 'Десудава'];
 const ALLIES = ['Одриси', 'Беси', 'Гети'];
-const SIZE = 11;
+/* The rest of the world: towns 28 to 99. Saves refer to towns by number, so the order must stay. */
+const NAMES2 = ['Дизапор', 'Мукатрал', 'Бизос', 'Битис', 'Диза', 'Пиропор', 'Авлузен', 'Мукатра', 'Брузос', 'Епкентос', 'Котела', 'Долес', 'Тарула', 'Тарутин', 'Дентус', 'Ептезен', 'Дизатрал', 'Битикент', 'Зейпа', 'Зиака', 'Мукакент', 'Спарток', 'Перисад', 'Левкон', 'Сатир', 'Рабокент', 'Раскос', 'Терей', 'Ликург', 'Диомед', 'Харопс', 'Еагър', 'Пиер', 'Залмоксис', 'Децебал', 'Котизон', 'Комосик', 'Дурас', 'Рубобост', 'Москон', 'Залмодегик', 'Дапикс', 'Зиракс', 'Ролес', 'Диегис', 'Везина', 'Гезепор', 'Мукапуис', 'Сура', 'Сутас', 'Таруса', 'Бейт', 'Гетас', 'Дерон', 'Доким', 'Бергей', 'Мокас', 'Ситон', 'Кетриз', 'Берис', 'Монун', 'Бастарей', 'Скилас', 'Кердон', 'Зиселмий', 'Зибелмий', 'Адаий', 'Триспор', 'Дизацент', 'Муказен', 'Торкула', 'Битузен'];
+const CITIES2 = ['Бесапара', 'Скаптопара', 'Пауталия', 'Германея', 'Перинт', 'Бизанте', 'Селимбрия', 'Полтимбрия', 'Енос', 'Ксантия', 'Датон', 'Кренида', 'Амфиполис', 'Аргилос', 'Мирцин', 'Драбеск', 'Тирида', 'Стриме', 'Зона', 'Сале', 'Кардия', 'Сестос', 'Калиполис', 'Лизимахия', 'Тирисис', 'Бизоне', 'Дионисополис', 'Карвуна', 'Калатис', 'Томи', 'Истрия', 'Залдапа', 'Абритус', 'Дуросторум', 'Трансмариска', 'Ятрус', 'Нове', 'Димум', 'Рациария', 'Бонония', 'Алмус', 'Монтана', 'Мелта', 'Сторгозия', 'Ескус', 'Сукидава', 'Буридава', 'Зиридава', 'Даусдава', 'Мурдела', 'Капидава', 'Аргедава', 'Тамасидава', 'Зисидава', 'Рамидава', 'Кумидава', 'Сатри', 'Арзос', 'Циле', 'Карасура', 'Диампол', 'Тонзос', 'Бурдипта', 'Дебелт', 'Тира', 'Бендипара', 'Кардопара', 'Берипара', 'Дингион', 'Гинула', 'Тарподизо', 'Бурдениде'];
+/* The world is SIZE x SIZE blocks and the screen shows VIEW x VIEW of them. The first version of the map was
+   only the middle part, so its 28 towns live there: OLD blocks wide, starting at block OFF. */
+const SIZE = 31, VIEW = 11, OLD = 11, OFF = 10, HOME = 15;
 
 let rnd = Math.random;
 const setRandom = f => { rnd = f; };
@@ -101,20 +106,38 @@ const fmt = n => String(Math.floor(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0'
 
 function create(user, city) {
   const spots = [];
-  for (let x = 0; x < SIZE; x++) for (let y = 0; y < SIZE; y++) if (!river(x, y) && !(x === 5 && y === 5)) spots.push([x, y]);
+  for (let x = OFF; x < OFF + OLD; x++) for (let y = OFF; y < OFF + OLD; y++) if (!river(x, y) && !(x === HOME && y === HOME)) spots.push([x, y]);
   const npcs = NAMES.map((n, i) => {
     const [x, y] = spots.splice(Math.floor(rnd() * spots.length), 1)[0];
     const fame = Math.round(25 * Math.pow(1.31, i) * (0.9 + rnd() * 0.2));
-    return {id: i, n, c: CITIES[i], x, y, fame, ally: i % 4 === 3 ? '' : ALLIES[i % 3], loot: 1};
+    return {id: i, n, c: CITIES[i], x, y, fame, ally: npcAlly(i), loot: 1};
   });
-  return {v: 1, user, city, x: 5, y: 5, t: 0, speed: 60, raids: true,
+  return grow({v: 1, user, city, x: HOME, y: HOME, t: 0, speed: 60, raids: true,
     res: [5000, 3000, 2000, 2000], vill: 10, work: [0, 0, 0, 0], units: {},
     b: Object.assign(Object.fromEntries(Object.keys(B).map(k => [k, 0])), {fort: 1, house: 1}),
     sci: {}, q: {build: null, sci: null, civ: [], barr: [], range: [], stab: [], work: []},
     fame: 50, exp: 0, wins: 0, losses: 0, march: [], raid: null, nextRaid: 48 * HOUR, nextHour: HOUR,
     msgs: [{id: 1, t: 0, s: 'Добре дошъл в Тракия', read: false,
       x: 'Ти си владетел на малък тракийски град. Построй мини, дъскорезница и ферма, наеми селяни и ги обучи за работници. Самите сгради не добиват нищо без хора в тях.'}],
-    msgId: 1, npcs, ally: null};
+    msgId: 1, npcs, ally: null});
+}
+const npcAlly = i => i % 4 === 3 ? '' : ALLIES[i % 3];
+/* Adds the outer towns to a game that has only the first 28; changes nothing in a game that has them all. */
+function grow(S) {
+  if (S.x === 5) { S.x = S.y = HOME; for (const n of S.npcs) { n.x += OFF; n.y += OFF; } }   // saved when the map was 11 x 11
+  if (S.npcs.length !== NAMES.length) return S;
+  let spots = [];
+  const inner = v => v >= OFF && v < OFF + OLD;
+  for (let x = 0; x < SIZE; x++) for (let y = 0; y < SIZE; y++) if (!river(x, y) && !(inner(x) && inner(y))) spots.push([x, y]);
+  NAMES2.forEach((n, j) => {
+    const i = NAMES.length + j, [x, y] = spots[Math.floor(rnd() * spots.length)];
+    const apart = spots.filter(p => Math.max(Math.abs(p[0] - x), Math.abs(p[1] - y)) > 1);    // no two new towns side by side
+    spots = apart.length ? apart : spots.filter(p => p[0] !== x || p[1] !== y);
+    const fame = Math.round(25 * Math.pow(1.31, 27 * (j * 29 % NAMES2.length) / (NAMES2.length - 1)) * (0.9 + rnd() * 0.2));   // weak and strong mixed
+    S.npcs.push({id: i, n, c: CITIES2[j], x, y, fame, ally: npcAlly(i), loot: 1});
+    if (S.ally && !S.ally.mine && S.ally.n === npcAlly(i)) S.ally.members.push(i);
+  });
+  return S;
 }
 function river(x, y) { return y - x === 4 || (y - x === 5 && x % 2 === 0); }
 
@@ -349,7 +372,7 @@ function allyMove(S, dir, i, n) {
   else { if (!S.ally.mine) return 'Само основателят раздава от касата'; if (S.ally.box[i] < n) return 'Няма толкова в касата'; if (S.res[i] + n > cap(S)[i]) return 'Няма място в склада'; S.ally.box[i] -= n; S.res[i] += n; }
   return '';
 }
-root.T = {MIN, HOUR, RES, B, U, SCI, WORKERS, ALLIES, SIZE, FORT_FAME, CIV_PRICE, FORT_DEF, PER_MINE, ALLY_CAP, ALLY_GIFT, setRandom, fmt, create, river, cap, troops, away, civilians, housing, eaters, rates, level,
+root.T = {MIN, HOUR, RES, B, U, SCI, WORKERS, ALLIES, SIZE, VIEW, OFF, HOME, OLD_TOWNS: NAMES.length, grow, FORT_FAME, CIV_PRICE, FORT_DEF, PER_MINE, ALLY_CAP, ALLY_GIFT, setRandom, fmt, create, river, cap, troops, away, civilians, housing, eaters, rates, level,
   armyPower, cityDef, npcFort, npcDef, inRange, buildCost, buildTime, buildBlock, build, sciBlock, research, hire, trainWorker, dismiss, unitBlock, unitTime, trainUnit, trade, attack, advance, HIDE,
   allyJoin, allyFound, allyInvite, allyKick, allyLeave, allyMove, list};
 })(typeof window !== 'undefined' ? window : globalThis);

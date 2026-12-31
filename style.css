@@ -70,6 +70,12 @@ img.pic { width: 60px; height: 60px; float: left; margin: 0 10px 0 0; background
 .kv { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px solid #ffffff1c; padding: 3px 0; }
 .scene { width: 100%; height: auto; display: block; }
 .scene a { cursor: pointer; } .scene a:hover .hl, .scene a:focus .hl { opacity: 1; } .scene .hl { opacity: 0; } .scene a:focus { outline: none; }
+.scene .arr { cursor: pointer; } .scene .arr:hover path { fill: #a4ff80; } .scene .arr.off { cursor: default; opacity: .3; } .scene .arr.off path { fill: #888; } .scene .arr:focus { outline: none; } .scene .arr:focus-visible path { stroke: #ffb; stroke-width: 4; }
+.maptop { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 20px; margin-bottom: 6px; }
+.maptop > div:first-child { flex: 1 1 330px; } .maptop p { margin: 8px 0; } .maptop input[type=number] { width: 56px; }
+.maptop figure { margin: 0; text-align: center; font-size: 11px; } .mini { display: block; width: 190px; height: auto; margin: 0 auto 2px; }
+.pad { display: grid; grid-template-columns: repeat(3, 38px); grid-template-rows: repeat(3, 34px); }
+.pad .b { padding: 0; font-size: 20px; line-height: 1; } .pad .up { grid-area: 1 / 2; } .pad .left { grid-area: 2 / 1; } .pad .right { grid-area: 2 / 3; } .pad .down { grid-area: 3 / 2; }
 .msg { border-bottom: 1px solid #ffffff26; padding: 4px 0; }
 .msg summary { cursor: pointer; display: flex; gap: 10px; }
 .msg summary::before { content: '▸'; } .msg[open] summary::before { content: '▾'; }
