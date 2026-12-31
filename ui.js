@@ -14,6 +14,10 @@ function store() {
   try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { if (!memOnly) { memOnly = true; toast('Браузърът не позволява запис. Играта ще се изгуби при затваряне.'); } }
 }
 function hash(s) { let a = 5381, b = 52711; for (const c of 'trakite:' + s) { a = (a * 33 ^ c.codePointAt(0)) >>> 0; b = (b * 31 + c.codePointAt(0)) >>> 0; } return a.toString(36) + b.toString(36); }
+/* Passwords are switched off for now: the boxes are gray and a name is enough, also for a ruler with a stored password.
+   Set PASSWORDS to true to bring them back; stored passwords are kept and count again. */
+const PASSWORDS = false;
+const passBox = PASSWORDS ? 'placeholder="по избор"' : 'disabled placeholder="изключена"';
 /* account.pass is '' for a ruler without a password */
 const find = name => { const k = String(name).trim().toLowerCase(); return Object.keys(db).find(u => u.toLowerCase() === k); };
 function found(user, city, pass) { put(user, {pass: pass ? hash(pass) : '', save: T.create(user, city.trim() || ('Град ' + user).slice(0, 24)), seen: Date.now()}); toast('Градът е основан', true); return enter(user); }
@@ -73,7 +77,7 @@ function importTown(text, pass) {
   if (!memOnly) load(); const bad = badName(x.user); if (bad) return toast('Файлът не е запис от играта');
   const k = find(x.user), old = k && db[k];
   if (old) {
-    if (old.pass && old.pass !== hash(pass)) return toast(pass ? 'Грешна парола' : k + ' вече има град с парола. Въведи я горе и избери файла пак.');
+    if (PASSWORDS && old.pass && old.pass !== hash(pass)) return toast(pass ? 'Грешна парола' : k + ' вече има град с парола. Въведи я горе и избери файла пак.');
     if (!confirm(`${k} вече има град в този браузър: ${about(old.save)}.\n\nДа го заменя ли с ${about(x)} от файла? Старият град ще се загуби.`)) return toast('Нищо не е променено');
     x.user = k;
   }
@@ -168,10 +172,10 @@ function map() {
 /* ---- pages ---- */
 const P = {};
 const shots = () => `<div class="shots"><figure><img src="images/tn_grad.jpg" alt="Град в оригиналната игра" width="150" height="99"><figcaption>Градът</figcaption></figure><figure><img src="images/tn_resursi.png" alt="Страница с ресурси в оригиналната игра" width="150" height="72"><figcaption>Ресурсите</figcaption></figure><figure><img src="images/tn_karta.png" alt="Карта в оригиналната игра" width="150" height="96"><figcaption>Картата</figcaption></figure></div>`;
-const loginForm = `<form data-form="login"><div class="form"><label class="cap" for="lu">Владетел:</label><input id="lu" name="user" autocomplete="off" required minlength="3" maxlength="20"><label class="minus" for="lp">Парола:</label><input id="lp" name="pass" type="password" autocomplete="off" maxlength="40" placeholder="по избор"></div><p class="center" style="margin-top:10px"><button class="b">Играй</button></p></form><p class="center">Стига само име. Ако е ново, веднага получаваш свой град.</p><p class="center">${link('Регистрация с име на града и парола', 'register')}</p><h4 class="center">Имаш свален град?</h4><p class="center"><label>Качи град от файл: <input type="file" accept=".json,application/json" data-act="import"></label></p>`;
+const loginForm = `<form data-form="login"><div class="form"><label class="cap" for="lu">Владетел:</label><input id="lu" name="user" autocomplete="off" required minlength="3" maxlength="20"><label class="minus" for="lp">Парола:</label><input id="lp" name="pass" type="password" autocomplete="off" maxlength="40" ${passBox}></div><p class="center" style="margin-top:10px"><button class="b">Играй</button></p></form><p class="center">Стига само име. Ако е ново, веднага получаваш свой град.${PASSWORDS ? '' : ' Паролите засега са изключени.'}</p><p class="center">${link(PASSWORDS ? 'Регистрация с име на града и парола' : 'Регистрация с име на града', 'register')}</p><h4 class="center">Имаш свален град?</h4><p class="center"><label>Качи град от файл: <input type="file" accept=".json,application/json" data-act="import"></label></p>`;
 P.home = () => panel('Траките', `<h3>Има много владетели, но само един може да бъде владетел на цяла Тракия!</h3><p class="center">Ти управляваш малък град в древна Тракия. Развивай го, обучавай армия и стани най-славният владетел. Срещу теб играят 28 компютърни владетели.</p>${loginForm}`, '', 1) + panel('Снимки от играта', shots(), 'оригинални');
 P.login = () => panel('Вход', loginForm, '', 1);
-P.register = () => panel('Регистрация', `<form data-form="register"><div class="form"><label for="ru">Владетел:</label><input id="ru" name="user" required minlength="3" maxlength="20" autocomplete="off"><label for="rc">Град:</label><input id="rc" name="city" maxlength="24" autocomplete="off" placeholder="по избор"><label for="rp">Парола:</label><input id="rp" name="pass" type="password" minlength="4" maxlength="40" autocomplete="new-password" placeholder="по избор"><label for="r2">Повтори:</label><input id="r2" name="pass2" type="password" maxlength="40" autocomplete="new-password"></div><p class="center" style="margin-top:10px"><button class="b">Регистрация</button></p></form><p class="center">Акаунтът се пази само в този браузър. Без парола всеки, който го ползва, може да влезе с името ти. Не използвай парола от друг сайт.</p>`, '', 1);
+P.register = () => panel('Регистрация', `<form data-form="register"><div class="form"><label for="ru">Владетел:</label><input id="ru" name="user" required minlength="3" maxlength="20" autocomplete="off"><label for="rc">Град:</label><input id="rc" name="city" maxlength="24" autocomplete="off" placeholder="по избор"><label for="rp">Парола:</label><input id="rp" name="pass" type="password" minlength="4" maxlength="40" autocomplete="new-password" ${passBox}><label for="r2">Повтори:</label><input id="r2" name="pass2" type="password" maxlength="40" autocomplete="new-password"${PASSWORDS ? '' : ' disabled'}></div><p class="center" style="margin-top:10px"><button class="b">Регистрация</button></p></form><p class="center">Акаунтът се пази само в този браузър. ${PASSWORDS ? 'Без парола всеки, който го ползва, може да влезе с името ти. Не използвай парола от друг сайт.' : 'Паролите засега са изключени: всеки, който го ползва, може да влезе с името ти.'}</p>`, '', 1);
 P.city = () => {
   const r = T.rates(S), cp = T.cap(S), q = queues();
   return panel(esc(S.city), city() + '<p class="center" style="margin:8px 0 0">Натисни сграда или празно място, за да строиш.</p>', 'Градът', 1) +
@@ -309,7 +313,7 @@ document.addEventListener('submit', e => {
   switch (f.dataset.form) {
     case 'login': {
       const n = d.user.trim(), k = find(n);
-      if (k) { const p = db[k].pass; if (p && !d.pass) return toast('Този владетел е с парола. Въведи я.'); if (p && p !== hash(d.pass)) return toast('Грешна парола'); return enter(k); }
+      if (k) { const p = PASSWORDS && db[k].pass; if (p && !d.pass) return toast('Този владетел е с парола. Въведи я.'); if (p && p !== hash(d.pass)) return toast('Грешна парола'); return enter(k); }
       if (d.pass) return toast('Няма такъв владетел. За нов град остави паролата празна или се регистрирай.');
       const bad = badName(n); return bad ? toast(bad) : found(n, '', '');
     }

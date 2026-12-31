@@ -43,6 +43,8 @@ td { padding: 5px 6px; vertical-align: middle; border-bottom: 1px solid #ffffff1
 tr.me td { background: #223344cc; }
 input, select, textarea { font: 12px Verdana, Tahoma, sans-serif; color: #fff; background: #333; border: 1px solid #777; padding: 4px 6px; max-width: 100%; }
 input[type=number] { width: 72px; }
+input:disabled { background: #55554c; color: #aaa; border-color: #666; cursor: not-allowed; }
+input:disabled::placeholder { color: #aaa; opacity: 1; }
 button.b { text-shadow: none; font: bold 12px Tahoma, sans-serif; color: #000; background: #bbb; border: 1px solid; border-color: #eee #888 #888 #eee; padding: 4px 10px; cursor: pointer; }
 button.b:hover:not(:disabled) { background: #fff; color: #006; }
 button.b:disabled { background: #55554c; color: #aaa; border-color: #666; cursor: default; }
