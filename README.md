@@ -21,4 +21,4 @@ A rebuild of trakite.net, a Bulgarian browser strategy game set in ancient Thrac
 | `images/new/` | New pictures of buildings, people, soldiers and discoveries, made for this rebuild |
 | `original/` | Older 2006 graphics and icon, and the original style sheets; kept for preservation, the game does not load them |
 
-The original town, map and building pictures were not saved in the archive, except as three small screenshots, so those are new drawings, made to match the screenshots. The in-game page **Оригинал и догадки** lists what is original and what was filled in.
+The original town, map and building pictures were not saved in the archive, except as three small screenshots, so those are new drawings, made to match the screenshots. The in-game page **Оригинал и догадки** lists what is original and what was filled in. It opens with **Промени**, the change log: every update of the game adds a line to `CHANGES` in `ui.js`.
