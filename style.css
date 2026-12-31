@@ -54,6 +54,7 @@ button.b:disabled { background: #55554c; color: #aaa; border-color: #666; cursor
 .item svg.ic { width: 52px; height: 52px; }
 img.ic { width: 76px; height: 76px; background: url(images/new/grass.webp); border: 1px solid #0008; box-sizing: border-box; }
 .item:has(img.ic) { grid-template-columns: 76px minmax(0, 1fr) 190px; }
+img.town { width: 110px; height: 110px; float: left; margin: 0 14px 6px 0; } img.town ~ h4 { clear: left; }
 img.pic { width: 60px; height: 60px; float: left; margin: 0 10px 0 0; background: url(images/new/grass.webp); border: 1px solid #0008; box-sizing: border-box; }
 .item .act { text-align: right; }
 .item small, .why { color: #fff0aa; font-size: 12px; display: block; }
