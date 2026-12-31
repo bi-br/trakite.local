@@ -15,7 +15,7 @@ a:hover, .link:hover { color: #fff4cc; text-decoration: underline; }
 .lab::before { right: 100%; background: url(images/b2-left.gif) right 0 no-repeat; }
 .lab::after { left: 100%; background: url(images/b2-right.gif) 0 0 no-repeat; }
 #belt .lab { margin: 0 12px; gap: 6px; align-items: center; }
-#belt .lab svg { width: 16px; height: 16px; }
+#belt .lab svg { width: 22px; height: 22px; }
 #belt .full b { color: #ff8bb9; }
 #page { display: grid; grid-template-columns: 160px minmax(0, 860px); gap: 20px; justify-content: center; padding: 16px 12px 0; flex: 1; align-items: start; }
 .panel { margin: 0 0 18px; box-shadow: 0 2px 8px #0008; }
@@ -58,7 +58,7 @@ img.pic { width: 60px; height: 60px; float: left; margin: 0 10px 0 0; background
 .item small, .why { color: #fff0aa; font-size: 12px; display: block; }
 .cost { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 3px; }
 .cost span { display: inline-flex; gap: 4px; align-items: center; }
-.cost svg { width: 14px; height: 14px; }
+.cost svg { width: 20px; height: 20px; }
 .cost .no { color: #ff8bb9; }
 .plus { color: #adffb4; } .minus { color: #ff8bb9; } .cap { color: #acf; } .val { color: #ffb; font-weight: bold; }
 .bar { height: 8px; background: #111; border: 1px solid #777; margin: 3px 0; }

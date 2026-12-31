@@ -20,7 +20,22 @@ const G = window.GFX = {
   bld: (id, x, y, k) => G.put(PIC[id], x, y, k),
   town: (l, ok, x, y) => G.put(town(l, ok), x, y, TOWN[l]), townImg: (l, ok) => G.img(town(l, ok), 'ic town'),
   icon: id => G.img(PIC[id], 'ic'),
+  // gold, iron, wood, food: drawn once in the page (below), then reused at any size
+  res: (i, size, label) => `<svg class="res" viewBox="0 0 64 64"${size ? ` width="${size}" height="${size}"` : ''} ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}><use href="#ri-${['gold', 'iron', 'wood', 'food'][i]}"/></svg>`,
   // small pictures next to names in the tables
   sci: id => G.img(SCI[id]), work: i => G.img(WORK[i]), unit: id => G.img('u-' + id), vill: () => G.img('colonists')
 };
+document.body.insertAdjacentHTML('afterbegin', `<svg aria-hidden="true" width="0" height="0" style="position:absolute"><defs>
+<linearGradient id="ri-gg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0a0"/><stop offset=".45" stop-color="#f0b429"/><stop offset="1" stop-color="#9a5b08"/></linearGradient>
+<linearGradient id="ri-gi" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dfe8f2"/><stop offset="1" stop-color="#8496ab"/></linearGradient>
+<linearGradient id="ri-gw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b0733a"/><stop offset="1" stop-color="#5d3414"/></linearGradient>
+<linearGradient id="ri-gb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eeb35c"/><stop offset="1" stop-color="#a45c1b"/></linearGradient>
+<g id="ri-coin"><ellipse cy="5" rx="17" ry="8" fill="#7a4606"/><ellipse rx="17" ry="8" fill="url(#ri-gg)" stroke="#6b3d05" stroke-width="1.5"/><ellipse rx="11" ry="4.6" fill="none" stroke="#a8690e" stroke-width="1.5"/></g>
+<symbol id="ri-gold" viewBox="0 0 64 64"><use href="#ri-coin" x="21" y="51"/><use href="#ri-coin" x="21" y="44"/><use href="#ri-coin" x="21" y="37"/><use href="#ri-coin" x="44" y="52"/><circle cx="41" cy="25" r="19" fill="#7a4606"/><circle cx="40" cy="23" r="19" fill="url(#ri-gg)" stroke="#6b3d05" stroke-width="2"/><circle cx="40" cy="23" r="14" fill="none" stroke="#a8690e" stroke-width="2"/><path d="M33 31c1-3 3-4 3-7-2-3-1-9 4-10 5 0 7 4 6 7l2 4-2 1c0 3-1 4-4 3l1 3z" fill="#a8690e"/></symbol>
+<g id="ri-ingot"><path d="M0 12 8 0h22l8 12v8H0z" fill="#56677c" stroke="#26313d" stroke-width="2" stroke-linejoin="round"/><path d="M8 0h22l8 12H0z" fill="url(#ri-gi)" stroke="#26313d" stroke-width="2" stroke-linejoin="round"/><path d="M10 4h15" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".8"/></g>
+<symbol id="ri-iron" viewBox="0 0 64 64"><use href="#ri-ingot" transform="translate(1 38) scale(.8 1)"/><use href="#ri-ingot" transform="translate(32 38) scale(.8 1)"/><use href="#ri-ingot" transform="translate(12 16)"/></symbol>
+<g id="ri-log"><path d="M10-10H46a10 10 0 0 1 0 20H10z" fill="url(#ri-gw)" stroke="#33190a" stroke-width="2"/><path d="M24-4h18M22 4h14" stroke="#47260e" stroke-width="2" stroke-linecap="round"/><circle cx="10" r="10" fill="#efca8c" stroke="#33190a" stroke-width="2"/><circle cx="10" r="5.5" fill="none" stroke="#b27a3b" stroke-width="2"/><circle cx="10" r="1.5" fill="#b27a3b"/></g>
+<symbol id="ri-wood" viewBox="0 0 64 64"><use href="#ri-log" transform="translate(2 50) scale(.93)"/><use href="#ri-log" transform="translate(8 33) scale(.93)"/><use href="#ri-log" transform="translate(4 16) scale(.93)"/></symbol>
+<symbol id="ri-food" viewBox="0 0 64 64"><g stroke="#7a4d08" stroke-width="1.2" fill="#f3c742"><path d="M46 55C49 42 48 28 46 14" fill="none" stroke="#c8951f" stroke-width="3"/><ellipse cx="46" cy="8" rx="4" ry="7"/><ellipse cx="39" cy="17" rx="4" ry="7" transform="rotate(-32 39 17)"/><ellipse cx="54" cy="17" rx="4" ry="7" transform="rotate(32 54 17)"/><ellipse cx="39" cy="28" rx="4" ry="7" transform="rotate(-32 39 28)"/><ellipse cx="55" cy="28" rx="4" ry="7" transform="rotate(32 55 28)"/></g><path d="M3 48C3 34 16 28 29 28s26 6 26 20c0 8-5 12-26 12S3 56 3 48z" fill="url(#ri-gb)" stroke="#5a2e0a" stroke-width="2"/><path d="M15 36l5 10M27 33l5 11M39 35l4 9" stroke="#fbe0a6" stroke-width="4" stroke-linecap="round"/></symbol>
+</defs></svg>`);
 })();
