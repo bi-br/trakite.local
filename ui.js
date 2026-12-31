@@ -183,7 +183,7 @@ function menu() {
   const it = (l, p) => `<button class="link" data-go="${p}" data-a=""${p === page ? ' aria-current="page"' : ''}>${l}</button>`;
   const A = S ? [['Градът', 'city'], ['Цивилни сгради', 'civ'], ['Военни сгради', 'mil'], ['Селяни и работници', 'people'], ['Обучение', 'train'], ['Научни открития', 'sci'], ['Пазар', 'market'], ['Армия', 'army'], ['Карта', 'map'], ['Съюзи', 'ally'], ['Класация', 'rank'], ['Съобщения' + (un ? ' (' + un + ')' : ''), 'msgs'], ['Настройки', 'set']] : [['Начало', 'home'], ['Вход', 'login'], ['Регистрация', 'register']];
   const B = [['Как се играе?', 'help'], ['Оригинал и догадки', 'src']];
-  $('#menu').innerHTML = panel('Меню', A.map(a => it(...a)).join('') + (S ? '<button class="link" data-act="logout">Изход</button>' : '')) + panel('Помощ', B.map(a => it(...a)).join(''));
+  $('#menu').innerHTML = panel('Меню', A.map(a => it(...a)).join('') + (S ? '<button class="link" data-act="logout">Изход</button>' : '')) + panel('Помощ', B.map(a => it(...a)).join('') + (S ? '' : '<button class="link" data-act="fresh" title="Зарежда най-новата версия, като Ctrl+F5. Записите остават.">Обнови играта</button><button class="link" data-act="wipe" title="Изтрива всички градове в този браузър">Изтрий записите</button>'));
 }
 function belt() { if (!S) { $('#belt').innerHTML = ''; return; } const c = T.cap(S); $('#belt').innerHTML = S.res.map((v, i) => `<span class="lab ${v >= c[i] ? 'full' : ''}" title="${T.RES[i]}: ${fmt(v)} от ${fmt(c[i])}">${ri(i)}<b data-res="${i}">${fmt(v)}</b></span>`).join('') + `<span class="lab">Слава: ${fmt(S.fame)}</span><span class="lab" data-clock>${when(S.t)}</span>`; }
 let sig = '';
@@ -211,6 +211,13 @@ document.addEventListener('click', e => {
   const g = e.target.closest('[data-go]'); if (g) { e.preventDefault(); return go(g.dataset.go, g.dataset.a); }
   const b = e.target.closest('button[data-act]'); if (!b || b.disabled) return; const v = b.dataset.v;
   switch (b.dataset.act) {
+    case 'fresh': b.disabled = true; b.textContent = 'Обновява се…';   // like Ctrl+F5: fetch the files again, saves are not touched
+      return void Promise.allSettled(['./', 'style.css', 'game.js', 'ui.js'].map(f => fetch(f, {cache: 'reload'}))).then(() => location.reload());
+    case 'wipe': {
+      load(); const n = Object.keys(db); if (!n.length) return toast('Няма записани градове');
+      if (!confirm('Да изтрия ли всички записи в този браузър?\n\nВладетели: ' + n.join(', ') + '\n\nТова не може да се върне.')) return;
+      try { localStorage.removeItem(KEY); sessionStorage.removeItem(SES); } catch (x) {} db = {}; toast('Записите са изтрити', true); return go('home');
+    }
     case 'logout': store(); S = null; try { sessionStorage.removeItem(SES); } catch (x) {} return go('home');
     case 'build': return done(T.build(S, v), 'Строежът започна');
     case 'sci': return done(T.research(S, v), 'Проучването започна');
@@ -257,6 +264,7 @@ document.addEventListener('submit', e => {
   }
 });
 window.addEventListener('beforeunload', store); document.addEventListener('visibilitychange', () => { if (document.hidden) store(); });
+window.addEventListener('storage', e => { if (e.key === KEY && e.newValue === null && S) { S = null; db = {}; try { sessionStorage.removeItem(SES); } catch (x) {} go('home'); } }); // wiped in another tab
 load(); dropTest();
 let ses = null; try { ses = sessionStorage.getItem(SES); } catch (e) {}
 if (ses && Object.prototype.hasOwnProperty.call(db, ses)) enter(ses); else render();
